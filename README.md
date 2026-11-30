@@ -263,6 +263,16 @@ Claude Desktop also stops waiting for a tool after about 80 seconds. `create_sup
 can take longer (the server waits up to 5 minutes for the report): the chat then shows an
 error or no result, but the report is still saved. Look for the file in the output folder.
 
+**Claude Desktop.** Claude Desktop does not show the approval question, so with it the server
+only reads, unless you set `OPENVPN_AS_APPROVAL=auto`. Some changes are not possible even
+then, because the server makes them only after a person has said yes: every change of access
+(`modify_access_list`, `save_access_ruleset`, `delete_access_rulesets`,
+`assign_access_ruleset`, `modify_access_rules`), `reset_user_password`, `reset_user_mfa`,
+`warm_restart`, and the other changes listed under **Automatic approval** below. The agent
+then says that the change was refused and why. To make such a change, ask for it in an app
+that shows the approval question, with the same server settings (tested for this release:
+Claude Code 2.1.325 and Codex 0.169.0), or make it in the Admin UI or with `sacli`.
+
 What the agent says afterwards is the model's own wording. In one test run an agent
 reported a cancelled change as done; `audit.jsonl` (below) says what really happened.
 
