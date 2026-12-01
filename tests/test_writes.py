@@ -1024,10 +1024,17 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "OPENVPN_AS_APPROVAL=auto in the MCP server settings to make changes without "
         "being asked."
     )
+    # Wording of Iulian, 1 Dec 2026; "because {reason}" keeps the reason of each case.
     assert texts.MSG_NO_ELICITATION_NEEDS_PERSON == (
-        "Your AI app cannot show an approval prompt, so as-mcp-server did not make "
-        "this change. OPENVPN_AS_APPROVAL=auto does not help here: {reason}. Make the "
-        "change in an app that shows the approval prompt, or in the Admin UI."
+        "Your AI app cannot display an approval prompt, so `as-mcp-server` did not "
+        "apply this change. Setting `OPENVPN_AS_APPROVAL=auto` does not bypass this "
+        "requirement, because {reason}. To apply the change, use an app that supports "
+        "approval prompts or update the settings directly in the OpenVPN Access Server "
+        "Admin UI."
+    )
+    assert texts.NOTE_NOT_IN_ADMIN_UI == (
+        "The OpenVPN Access Server Admin UI does not display this entry, but you can "
+        "view it using the `sacli` command-line tool."
     )
     assert texts.MSG_CHANGED == (
         "Changed on the server since the preview; nothing was written."

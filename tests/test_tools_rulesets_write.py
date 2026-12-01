@@ -25,6 +25,7 @@ from as_mcp_server.texts import (
     MSG_NO_SUCH_RULESET,
     NOTE_DOMAIN_DENY,
     NOTE_DOMAIN_RULES,
+    NOTE_NOT_IN_ADMIN_UI,
 )
 from as_mcp_server.tools_access_write import (
     MSG_BYPASS,
@@ -946,7 +947,46 @@ async def test_a_deny_rule_carries_the_note_that_the_address_stays_open(
         {"ruleset_id": 1, "add": [{"domain": T1, "action": "deny"}]}, seen=seen
     )
     assert f"    also: {NOTE_DOMAIN_DENY}" in seen[0].splitlines()
-    assert result["notes"] == [f"{NOTE_DOMAIN_RULES} {NOTE_DOMAIN_DENY}"]
+    assert result["notes"] == [
+        f"{NOTE_DOMAIN_RULES} {NOTE_DOMAIN_DENY} {NOTE_NOT_IN_ADMIN_UI}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        {"domain": T1, "action": "nat", "match_type": "subdomain"},
+        {"domain": T1, "action": "deny"},
+        {"domain": T1, "action": "bypass"},
+    ],
+)
+async def test_a_rule_the_admin_ui_does_not_show_says_so(
+    tmp_path: Path, rule: dict[str, str]
+) -> None:
+    """The Admin UI of 3.1.0 and 3.2.4 shows only the match types domain and
+    domain_or_subdomain with the actions nat and route (checked in the UI code)."""
+    server = RuleSetServer(tmp_path)
+    seen: list[str] = []
+    result = await server.rules_call({"ruleset_id": 1, "add": [rule]}, seen=seen)
+    assert f"    also: {NOTE_NOT_IN_ADMIN_UI}" in seen[0].splitlines()
+    assert result["notes"][0].endswith(NOTE_NOT_IN_ADMIN_UI)
+
+
+@pytest.mark.parametrize("match_type", ["domain", "domain_or_subdomain"])
+async def test_a_rule_the_admin_ui_shows_has_no_such_line(
+    tmp_path: Path, match_type: str
+) -> None:
+    server = RuleSetServer(tmp_path)
+    seen: list[str] = []
+    result = await server.rules_call(
+        {
+            "ruleset_id": 1,
+            "add": [{"domain": T1, "action": "route", "match_type": match_type}],
+        },
+        seen=seen,
+    )
+    assert NOTE_NOT_IN_ADMIN_UI not in seen[0]
+    assert result["notes"] == [NOTE_DOMAIN_RULES]
 
 
 async def test_a_bypass_rule_says_what_it_does(tmp_path: Path) -> None:

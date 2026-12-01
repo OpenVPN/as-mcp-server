@@ -239,8 +239,9 @@ want the change. An app that cannot show the question gets this answer and nothi
 an app that supports MCP elicitation, or set OPENVPN_AS_APPROVAL=auto in the MCP server
 settings to make changes without being asked."
 For a change that automatic mode refuses too (see **Automatic approval** below), the answer
-does not suggest `OPENVPN_AS_APPROVAL=auto`: it says "OPENVPN_AS_APPROVAL=auto does not help
-here", gives the reason, and points to an app that shows the approval prompt, or the Admin UI.
+does not suggest `OPENVPN_AS_APPROVAL=auto`: it says "Setting `OPENVPN_AS_APPROVAL=auto` does
+not bypass this requirement", gives the reason, and points to an app that supports approval
+prompts, or to the Admin UI.
 With an app that speaks the MCP protocol of 2026-07-28 a question stays open for 10 minutes.
 A later answer is refused ("... came more than 10 minutes after the question, or does not
 belong to it. Nothing was changed. ..."), nothing changes and the audit log gets a
@@ -389,6 +390,12 @@ lets the traffic through. To block an address, change the access list. Of two ru
 one owner, and of two rules in one rule set, the lower position applies first. Access Server
 does not list a rule set without an owner, so taking a rule set away from its last owner is
 refused; delete it instead. All of this was measured on 3.1.0 and 3.2.4.
+
+The Admin UI of 3.1.0 and 3.2.4 does not show deny entries of access lists, nor domain rules of
+type `subdomain` or with the action `deny` or `bypass` (checked in its code). It does not delete
+them either, and `sacli` shows them. When a change writes such an entry, the approval question
+and the result say so: "The OpenVPN Access Server Admin UI does not display this entry, but you
+can view it using the `sacli` command-line tool."
 
 **Access Server versions.** Write mode is tested on Access Server 3.1 and 3.2. On a newer
 version every approval text and result carries a warning that the version is not on the

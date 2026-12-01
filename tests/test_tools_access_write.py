@@ -22,6 +22,7 @@ from as_mcp_server.texts import (
     MSG_NO_ACCESS_CHANGE,
     MSG_NOT_WRITABLE,
     NOTE_ACCESS_LIST_RESTART,
+    NOTE_NOT_IN_ADMIN_UI,
     WARN_HIDDEN,
 )
 from as_mcp_server.tools_access_write import MSG_NO_DEFAULT_VIA
@@ -192,7 +193,33 @@ async def test_the_preview_shows_the_list_after_the_change_in_order(
 async def test_the_result_says_a_warm_restart_is_needed(tmp_path: Path) -> None:
     server = FakeServer(tmp_path, lists=[WIDE])
     result = await server.call({"owner": "alice", "add": [DENY_HOST]})
-    assert NOTE_ACCESS_LIST_RESTART in result["notes"]
+    assert NOTE_ACCESS_LIST_RESTART in result["notes"][0]
+
+
+async def test_a_deny_entry_says_that_the_admin_ui_does_not_show_it(
+    tmp_path: Path,
+) -> None:
+    """The Admin UI of 3.1.0 and 3.2.4 lists only entries with accept=true
+    (checked in the UI code); Iulian, 1 Dec 2026: keep deny, say so."""
+    server = FakeServer(tmp_path, lists=[WIDE])
+    seen: list[str] = []
+    result = await server.call({"owner": "alice", "add": [DENY_HOST]}, seen=seen)
+    assert f"    also: {NOTE_NOT_IN_ADMIN_UI}" in seen[0].splitlines()
+    assert result["notes"] == [f"{NOTE_ACCESS_LIST_RESTART} {NOTE_NOT_IN_ADMIN_UI}"]
+
+
+async def test_an_allow_entry_has_no_admin_ui_line(tmp_path: Path) -> None:
+    server = FakeServer(tmp_path, lists=[WIDE])
+    seen: list[str] = []
+    result = await server.call(
+        {
+            "owner": "alice",
+            "add": [{"subnet": "10.0.0.5", "allow": True, "via": "route"}],
+        },
+        seen=seen,
+    )
+    assert NOTE_NOT_IN_ADMIN_UI not in seen[0]
+    assert result["notes"] == [NOTE_ACCESS_LIST_RESTART]
 
 
 async def test_automatic_mode_refuses_every_access_list_change(tmp_path: Path) -> None:

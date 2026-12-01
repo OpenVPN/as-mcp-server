@@ -10,9 +10,10 @@ MSG_NO_ELICITATION = (
     "being asked."
 )
 MSG_NO_ELICITATION_NEEDS_PERSON = (
-    "Your AI app cannot show an approval prompt, so as-mcp-server did not make this "
-    "change. OPENVPN_AS_APPROVAL=auto does not help here: {reason}. Make the change "
-    "in an app that shows the approval prompt, or in the Admin UI."
+    "Your AI app cannot display an approval prompt, so `as-mcp-server` did not apply "
+    "this change. Setting `OPENVPN_AS_APPROVAL=auto` does not bypass this requirement, "
+    "because {reason}. To apply the change, use an app that supports approval prompts "
+    "or update the settings directly in the OpenVPN Access Server Admin UI."
 )
 MSG_CHANGED = "Changed on the server since the preview; nothing was written."
 MSG_LATE_ANSWER = (
@@ -121,6 +122,10 @@ MSG_LAST_OWNER = (
     "such a rule set. Use delete_access_rulesets to remove it."
 )
 MSG_NO_SUCH_RULESET = "Refused: there is no rule set with id {id}."
+NOTE_NOT_IN_ADMIN_UI = (
+    "The OpenVPN Access Server Admin UI does not display this entry, but you can view "
+    "it using the `sacli` command-line tool."
+)
 MSG_DUPLICATE_ENTRY = "Refused: the access list of {owner} already has {entry}."
 MSG_CONFLICT_ENTRY = (
     "Refused: the access list of {owner} already has {entry} with the opposite "

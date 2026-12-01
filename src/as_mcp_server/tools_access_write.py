@@ -45,6 +45,7 @@ from as_mcp_server.texts import (
     NOTE_DOMAIN_DENY,
     NOTE_DOMAIN_RULES,
     NOTE_GLOBAL_IP,
+    NOTE_NOT_IN_ADMIN_UI,
     WARN_HIDDEN,
 )
 from as_mcp_server.writes import (
@@ -359,11 +360,14 @@ class _ModifyAccessList:
             raise ToolError(MSG_NO_ACCESS_CHANGE)
         self._wanted = wanted
         warnings = _warnings(wanted)
+        # The Admin UI lists only entries that allow (checked in its code).
+        hidden = [NOTE_NOT_IN_ADMIN_UI] if any(not p.allow for p in item.add) else []
+        self.note = " ".join([NOTE_ACCESS_LIST_RESTART, *hidden])
         return Plan(
             PreviewItem(
                 item.owner,
                 {"entries": (len(current), len(wanted))},
-                (*lines, RESTART_EFFECT, *warnings),
+                (*lines, RESTART_EFFECT, *hidden, *warnings),
                 order_after=tuple(entry.label() for entry in wanted),
             ),
             auto_reason=AUTO_ACCESS,
@@ -947,6 +951,9 @@ class _ModifyAccessRules:
             self.note = f"{NOTE_DOMAIN_RULES} {NOTE_DOMAIN_DENY}"
         if "bypass" in actions:
             effects.append(MSG_BYPASS)
+        if any(_not_in_admin_ui(rule) for rule in (*changed, *added)):
+            effects.append(NOTE_NOT_IN_ADMIN_UI)
+            self.note = f"{self.note} {NOTE_NOT_IN_ADMIN_UI}"
         self._send = [*changed, *added]
         self._wanted = wanted
         shown = (
@@ -1028,6 +1035,13 @@ async def _rules_of(
     if not isinstance(rules, list):
         raise CannotCompute("the rules came back in an unknown shape")
     return [rule for rule in rules if isinstance(rule, dict)]
+
+
+def _not_in_admin_ui(rule: dict[str, Any]) -> bool:
+    """The Admin UI of 3.1.0 and 3.2.4 shows only these (checked in its code)."""
+    return rule.get("match_type") not in {"domain", "domain_or_subdomain"} or (
+        rule.get("action") not in {"nat", "route"}
+    )
 
 
 def _rule_label(rule: dict[str, Any]) -> str:

@@ -44,6 +44,9 @@ its group.
   `OPENVPN_AS_APPROVAL=auto` for a change that automatic mode refuses too: the answer says
   that automatic mode does not help, gives the reason, and points to an app that asks or to
   the Admin UI.
+- A change that writes what the Admin UI does not show (a deny entry of an access list, a
+  domain rule of type `subdomain` or with the action `deny` or `bypass`) says so in the
+  approval question and the result, and that `sacli` shows it.
 - `update_group(deny=true)` is refused: use `block_group`, which also disconnects the members'
   sessions. `deny=false` and `reset_to_inherited` work as before.
 - The approval question for several items says "K of N items need attention" right under the
