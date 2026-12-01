@@ -1139,6 +1139,10 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "`{group}`, sign in as an administrator outside that group, for example, "
         "through the OpenVPN Access Server Admin UI."
     )
+    assert texts.WARN_ACCESS_LIST_POOL == (
+        "{name} has its own access list, so Access Server keeps giving {name} a VPN "
+        "address from the same address pool as now until a warm restart (warm_restart)."
+    )
     assert texts.MSG_WRITE_BUSY == (
         "Refused: another as-mcp-server process on this computer is changing this "
         "Access Server and did not finish within {seconds:g} seconds. Nothing was "

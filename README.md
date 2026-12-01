@@ -312,7 +312,11 @@ of the new group apply at the next VPN connection.
 A user moved to another group gets it at the next VPN connection. A running session keeps
 the access of the old group, and a restart does not move it to the new group (measured on
 3.1.0 and 3.2.4); the tool says so when the user is connected, and `disconnect_vpn_sessions`
-ends the session. This is about a change of group only: after other changes, such as access
+ends the session. The VPN address is the exception: a user with an access list of its own
+keeps getting an address from the pool it had (of its old group, or of the server) until a
+warm restart, also at new connections, whether it was moved, taken out of its group or put
+into one (measured on 3.1.0 and 3.2.4). The tool says so for such a user. An access list of
+the group alone does not do that. This is about a change of group only: after other changes, such as access
 rules or split-tunnel routes, a warm restart can still make a connected user reconnect.
 `warm_restart` does the restart when you ask for it. It asks for your approval every time,
 also with

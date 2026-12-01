@@ -52,6 +52,12 @@ MSG_AUTO_FRESH_GROUP = (
     "Refused in automatic approval mode: group {group} was created after the last "
     "restart, and {name} could not connect. Run warm_restart first, then repeat."
 )
+# Measured on 3.2.4 and 3.1.0: removed, moved or added, such a user gets an address
+# from the pool it had until a warm restart; an access list of the group alone does not.
+WARN_ACCESS_LIST_POOL = (
+    "{name} has its own access list, so Access Server keeps giving {name} a VPN "
+    "address from the same address pool as now until a warm restart (warm_restart)."
+)
 WARN_RECONNECT = (
     "{name} is connected and keeps the old access until the session ends; "
     "disconnect_vpn_sessions ends it"

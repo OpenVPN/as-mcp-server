@@ -40,6 +40,7 @@ from as_mcp_server.texts import (
     NOTE_GROUP_MOVE,
     NOTE_MFA_RESET,
     NOTE_PASSWORD_RESET,
+    WARN_ACCESS_LIST_POOL,
     WARN_FRESH_GROUP,
     WARN_OWN_MFA,
     WARN_RECONNECT,
@@ -138,6 +139,9 @@ class FakeServer:
         self.passwords: dict[str, str] = {}
         self.profiles: dict[str, list[str]] = {"alice": ["11", "12"]}
         self.sessions: list[dict[str, Any]] = []
+        # Owner -> networks of its own access list (allow, route).
+        self.access: dict[str, list[str]] = {}
+        self.access_reads = 0
         self.deaf: set[str] = set()
         self.fail: dict[tuple[str, str], Any] = {}
         self.events: list[str] = []
@@ -156,6 +160,7 @@ class FakeServer:
                 ("POST", f"{P}/profiles/list"): self._profiles_list,
                 PROFILES_DELETE: self._guarded(self._profiles_delete),
                 ("GET", f"{P}/vpn/status"): self._status,
+                ("POST", f"{P}/userprop/access/list"): self._access_list,
                 ("GET", f"{P}/server/status"): self._server_status,
                 DISCONNECT: self._guarded(self._disconnect),
                 GROUP_CREATE: self._guarded(self._group_create),
@@ -248,6 +253,33 @@ class FakeServer:
         if group is not None:
             names = [name for name in names if self.users[name]["group"] == group]
         return self._page(body, [self.user(name) for name in names])
+
+    def _access_list(self, request: httpx.Request) -> httpx.Response:
+        self.access_reads += 1
+        body = json.loads(request.content)
+        kind = body["filters"]["object_type"]
+        key = "username" if kind == "user" else "groupname"
+        wanted = body.get("users" if kind == "user" else "groups", list(self.access))
+        profiles = [
+            {
+                key: owner,
+                "access_route": {
+                    "type": "route",
+                    "accept": True,
+                    "subnet": {
+                        "ipv6": False,
+                        "netip": network.split("/")[0],
+                        "prefix_length": int(network.split("/")[1]),
+                        "service": [],
+                    },
+                },
+                "type": "access_to_ipv4",
+            }
+            for owner in wanted
+            for network in self.access.get(owner, [])
+            if (owner in self.users) == (kind == "user")
+        ]
+        return httpx.Response(200, json={"profiles": profiles})
 
     def _groups_list(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
@@ -2470,6 +2502,66 @@ async def test_a_connected_user_is_warned_to_reconnect(tmp_path: Path) -> None:
     line = WARN_RECONNECT.format(name="alice")
     assert only(result)["warnings"] == [line]
     assert f"    also: {line}" in seen[0].splitlines()
+
+
+# Measured on 3.2.4 and 3.1.0 (1 Dec 2026): a user with its own access list keeps the
+# address pool it has until a warm restart, whatever the group change; an access list of
+# the group alone does not do that.
+@pytest.mark.parametrize(
+    ("user", "change"),
+    [
+        ("alice", {"remove_from_group": True}),
+        ("alice", {"group": "admins"}),
+        ("bob", {"group": "staff"}),
+    ],
+)
+async def test_a_group_change_of_a_user_with_its_own_access_list_needs_a_restart(
+    tmp_path: Path, user: str, change: dict[str, Any]
+) -> None:
+    server = FakeServer(tmp_path)
+    server.access[user] = ["1.1.1.1/32"]
+    seen: list[str] = []
+    result = await server.call(
+        "update_user", {"usernames": [user], **change}, seen=seen
+    )
+    line = WARN_ACCESS_LIST_POOL.format(name=user)
+    assert only(result)["warnings"] == [line]
+    assert f"    also: {line}" in seen[0].splitlines()
+
+
+async def test_an_access_list_of_the_group_alone_needs_no_restart(
+    tmp_path: Path,
+) -> None:
+    server = FakeServer(tmp_path)
+    server.access["staff"] = ["1.1.1.1/32"]
+    result = await server.call(
+        "update_user", {"usernames": ["alice"], "remove_from_group": True}
+    )
+    assert "warnings" not in only(result)
+
+
+async def test_a_connected_user_with_its_own_access_list_is_told_to_restart(
+    tmp_path: Path,
+) -> None:
+    server = FakeServer(tmp_path)
+    server.access["alice"] = ["1.1.1.1/32"]
+    server.connect("alice")
+    result = await server.call(
+        "update_user", {"usernames": ["alice"], "remove_from_group": True}
+    )
+    assert only(result)["warnings"] == [WARN_ACCESS_LIST_POOL.format(name="alice")]
+
+
+async def test_a_change_without_a_group_change_does_not_read_the_access_list(
+    tmp_path: Path,
+) -> None:
+    server = FakeServer(tmp_path)
+    server.access["alice"] = ["1.1.1.1/32"]
+    result = await server.call(
+        "update_user", {"usernames": ["alice"], "allow_password_change": True}
+    )
+    assert "warnings" not in only(result)
+    assert server.access_reads == 0
 
 
 async def test_leaving_a_blocking_group_unblocks_and_a_blocking_server_value_warns(

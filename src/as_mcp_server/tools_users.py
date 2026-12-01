@@ -28,6 +28,7 @@ from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
+from as_mcp_server.access_lists import parse_list
 from as_mcp_server.client import (
     AccessServerClient,
     NotFoundError,
@@ -60,6 +61,7 @@ from as_mcp_server.texts import (
     NOTE_GROUP_MOVE,
     NOTE_MFA_RESET,
     NOTE_PASSWORD_RESET,
+    WARN_ACCESS_LIST_POOL,
     WARN_FRESH_GROUP,
     WARN_RECONNECT,
 )
@@ -793,6 +795,7 @@ class _UpdateUser:
     _effects: dict[str, Effect] = field(default_factory=dict)
     _warnings: dict[str, tuple[str, ...]] = field(default_factory=dict)
     _moves: dict[str, str | None] = field(default_factory=dict)
+    _own_list: dict[str, bool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.group is not None:
@@ -836,6 +839,8 @@ class _UpdateUser:
         if self.group is not None or self.remove or "deny" in self.reset:
             # The change can block the user without disconnecting anyone.
             self._sessions[item] = await sessions_of(client, [item])
+        if self.group is not None or self.remove:
+            self._own_list[item] = await _has_own_access_list(client, item)
         return before
 
     def _after(self, item: str, base: Mapping[str, Any]) -> dict[str, Any]:
@@ -885,6 +890,9 @@ class _UpdateUser:
         blocks has a line about the running session already."""
         if self._fresh:
             return WARN_FRESH_GROUP.format(group=self.group, name=item)
+        if self._own_list.get(item):
+            # The warm restart also ends the running session.
+            return WARN_ACCESS_LIST_POOL.format(name=item)
         if self._sessions.get(item) and not blocked:
             return WARN_RECONNECT.format(name=item)
         return None
@@ -911,6 +919,18 @@ class _UpdateUser:
         user = await read_user(client, item)
         _check_written(user, self._written(), self.reset, ["written"])
         return _state(user)
+
+
+async def _has_own_access_list(client: AccessServerClient, name: str) -> bool:
+    """Whether user `name` has IPv4 access-list entries of its own. An answer of an
+    unknown shape counts as none: it only decides a warning."""
+    body = {"users": [name], "filters": {"object_type": "user"}}
+    try:
+        return bool(
+            parse_list(await client.post("/userprop/access/list", body), name, "user")
+        )
+    except CannotCompute:
+        return False
 
 
 @dataclass

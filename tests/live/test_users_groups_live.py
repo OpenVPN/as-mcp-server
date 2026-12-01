@@ -30,6 +30,7 @@ from as_mcp_server.texts import (
     MSG_USE_BLOCK_GROUP,
     NOTE_MFA_RESET,
     NOTE_PASSWORD_RESET,
+    WARN_ACCESS_LIST_POOL,
     WARN_FRESH_GROUP,
     WARN_OWN_MFA,
     WARN_RECONNECT,
@@ -545,6 +546,29 @@ async def test_remove_from_group_leaves_the_user_in_no_group(scratch) -> None:
             "update_user", {"usernames": [name], "remove_from_group": True}
         )
     assert str(error.value) == MSG_IN_NO_GROUP.format(name=name)
+
+
+async def test_a_group_change_of_a_user_with_its_own_access_list_warns(scratch) -> None:
+    name, group, other = scratch.user, scratch.group, scratch.other
+    await scratch.call("create_group", {"name": group})
+    await scratch.call("create_user", {"users": [{"username": name, "group": group}]})
+    await scratch.call("create_user", {"users": [{"username": other, "group": group}]})
+    await scratch.call(
+        "modify_access_list",
+        {"owner": name, "add": [{"subnet": "10.77.0.0/24", "allow": True}]},
+    )
+    await scratch.call(
+        "modify_access_list",
+        {"owner": group, "add": [{"subnet": "10.78.0.0/24", "allow": True}]},
+    )
+
+    result = await scratch.call(
+        "update_user", {"usernames": [name, other], "remove_from_group": True}
+    )
+    mine, theirs = result["items"]
+    assert mine["outcome"] == theirs["outcome"] == "done", result
+    assert mine["warnings"] == [WARN_ACCESS_LIST_POOL.format(name=name)]
+    assert "warnings" not in theirs
 
 
 async def test_a_reset_password_works_at_once_and_the_old_one_does_not(scratch) -> None:
