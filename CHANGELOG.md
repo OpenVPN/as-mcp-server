@@ -51,6 +51,10 @@ its group.
   approval question and the result, and that `sacli` shows it.
 - `update_group(deny=true)` is refused: use `block_group`, which also disconnects the members'
   sessions. `deny=false` and `reset_to_inherited` work as before.
+- Writes take turns across processes: the as-mcp-server processes of one computer that
+  share the config dir write to the same Access Server one after another (a file lock, freed
+  when a process ends). A process that waits longer than 60 seconds writes nothing and says
+  so. Before, only the calls inside one process took turns.
 - The approval question for several items says "K of N items need attention" right under the
   action line, followed by the warnings, so apps that show three lines show them.
 - The server instructions of write mode name `block_group`, the warm restart after an

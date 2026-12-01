@@ -9,7 +9,6 @@ attempt in the audit log. A tool cannot skip a step because it does not own one.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
@@ -55,6 +54,7 @@ from as_mcp_server.texts import (
     MSG_LOCKOUT,
     MSG_NO_ELICITATION,
     MSG_NO_ELICITATION_NEEDS_PERSON,
+    MSG_WRITE_BUSY,
     WARN_OWN_MFA,
 )
 from as_mcp_server.versions import (
@@ -62,6 +62,7 @@ from as_mcp_server.versions import (
     untested_warning,
     version_status,
 )
+from as_mcp_server.write_lock import LockBusy, WriteLock
 
 log = logging.getLogger(__name__)
 
@@ -125,10 +126,11 @@ class Own:
 class WriteDeps:
     holder: ClientHolder
     audit: AuditLog
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    lock: WriteLock = field(init=False)
     fresh: FreshGroups = field(init=False)
 
     def __post_init__(self) -> None:
+        self.lock = WriteLock(self.audit.path.parent)
         self.fresh = FreshGroups(self.audit.path.parent)
 
     async def own(self) -> Own:
@@ -600,7 +602,7 @@ async def run_write[Item](
 
     # 7. Write, one item at a time, nobody else writing in between.
     try:
-        async with deps.lock:
+        async with deps.lock.hold(client.config.url):
             for index, (item, row) in enumerate(zip(items, rows, strict=True)):
                 try:
                     current = await op.read(client, item)
@@ -617,6 +619,9 @@ async def run_write[Item](
                     break
                 if not await _write_one(client, op, item, row):
                     break
+    except LockBusy:
+        message = MSG_WRITE_BUSY.format(seconds=deps.lock.wait, tool=op.tool)
+        raise run.refuse(rows, "failed", message) from None
     finally:
         # 8. One audit line per item that was attempted, whatever happened above.
         for row in rows:

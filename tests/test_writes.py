@@ -32,8 +32,10 @@ from as_mcp_server.texts import (
     MSG_LOCKOUT,
     MSG_NO_ELICITATION,
     MSG_NO_ELICITATION_NEEDS_PERSON,
+    MSG_WRITE_BUSY,
 )
 from as_mcp_server.versions import untested_refusal
+from as_mcp_server.write_lock import WriteLock
 from as_mcp_server.writes import (
     MAX_ITEMS,
     MSG_EARLIER_ITEMS_WRITTEN,
@@ -550,6 +552,20 @@ async def test_a_change_on_the_server_after_the_preview_refuses_the_write(
     assert str(refused.value) == MSG_CHANGED
     assert stand.op.applied == [] and stand.world["b"]["value"] == 1
     assert [line["outcome"] for line in stand.audit()] == ["refused_changed"] * 2
+
+
+async def test_a_write_gives_up_when_another_process_keeps_writing(
+    tmp_path: Path,
+) -> None:
+    stand = Stand(tmp_path)
+    stand.deps.lock.wait = 0.1
+    url = stand.deps.holder.get().config.url
+    async with WriteLock(tmp_path).hold(url):
+        with pytest.raises(ToolError) as refused:
+            await stand.call(to(2, "a", "b"))
+    assert str(refused.value) == MSG_WRITE_BUSY.format(seconds=0.1, tool="fake_change")
+    assert stand.op.applied == []
+    assert [line["outcome"] for line in stand.audit()] == ["failed"] * 2
 
 
 async def test_a_later_item_that_changed_stops_the_list_there(tmp_path: Path) -> None:
@@ -1122,6 +1138,11 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "as `{name}`, who is a member of `{group}`. No changes were made. To block "
         "`{group}`, sign in as an administrator outside that group, for example, "
         "through the OpenVPN Access Server Admin UI."
+    )
+    assert texts.MSG_WRITE_BUSY == (
+        "Refused: another as-mcp-server process on this computer is changing this "
+        "Access Server and did not finish within {seconds:g} seconds. Nothing was "
+        "changed. Call {tool} again in a moment."
     )
     assert texts.MSG_GROUP_AND_REMOVE == (
         "Refused: give group or remove_from_group, not both."

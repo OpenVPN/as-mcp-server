@@ -16,6 +16,11 @@ MSG_NO_ELICITATION_NEEDS_PERSON = (
     "or update the settings directly in the OpenVPN Access Server Admin UI."
 )
 MSG_CHANGED = "Changed on the server since the preview; nothing was written."
+MSG_WRITE_BUSY = (
+    "Refused: another as-mcp-server process on this computer is changing this "
+    "Access Server and did not finish within {seconds:g} seconds. Nothing was "
+    "changed. Call {tool} again in a moment."
+)
 MSG_LATE_ANSWER = (
     "Refused: the answer to the approval question of {tool} came more than 10 minutes "
     "after the question, or does not belong to it. Nothing was changed. Call {tool} "

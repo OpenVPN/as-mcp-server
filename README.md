@@ -341,6 +341,14 @@ next), `failed`, `refused_changed` (the state changed since you approved), `unkn
 (the request timed out; it is reported with the state read afterwards and never repeated) or
 `not attempted`.
 
+**One writer at a time.** An app may start several as-mcp-server processes, for example one
+per agent session or subagent. The processes on one computer that share the config dir and
+write to the same Access Server take turns: the second one waits until the first has written
+and read back. If it waits longer than 60 seconds, nothing is written: the call is refused
+("Refused: another as-mcp-server process on this computer is changing this Access Server
+...") and the audit log has `failed` for every item. Other computers, the Admin UI and `sacli`
+do not take part: for them the read after the approval is the check.
+
 **Secrets go to files, not to the model.** Profiles, download links, generated passwords and
 the support report are saved in `OPENVPN_AS_OUTPUT_DIR` (default `<config dir>/output`,
 created for your user only; files are readable by you only) and the tool returns the path.
