@@ -1115,6 +1115,14 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
     assert texts.WARN_RULE_HIDDEN == (
         "{rule} has no effect: {earlier} comes first and matches every name."
     )
+    # Wording of Iulian, 1 Dec 2026.
+    assert texts.MSG_BLOCK_OWN_GROUP == (
+        "Action blocked: OpenVPN Access Server does not allow an administrator to "
+        "block the group assigned to their own account, and `as-mcp-server` signs in "
+        "as `{name}`, who is a member of `{group}`. No changes were made. To block "
+        "`{group}`, sign in as an administrator outside that group, for example, "
+        "through the OpenVPN Access Server Admin UI."
+    )
     assert texts.MSG_GROUP_AND_REMOVE == (
         "Refused: give group or remove_from_group, not both."
     )
