@@ -9,6 +9,11 @@ MSG_NO_ELICITATION = (
     "OPENVPN_AS_APPROVAL=auto in the MCP server settings to make changes without "
     "being asked."
 )
+MSG_NO_ELICITATION_NEEDS_PERSON = (
+    "Your AI app cannot show an approval prompt, so as-mcp-server did not make this "
+    "change. OPENVPN_AS_APPROVAL=auto does not help here: {reason}. Make the change "
+    "in an app that shows the approval prompt, or in the Admin UI."
+)
 MSG_CHANGED = "Changed on the server since the preview; nothing was written."
 MSG_LATE_ANSWER = (
     "Refused: the answer to the approval question of {tool} came more than 10 minutes "

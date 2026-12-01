@@ -31,6 +31,7 @@ from as_mcp_server.texts import (
     MSG_LATE_ANSWER,
     MSG_LOCKOUT,
     MSG_NO_ELICITATION,
+    MSG_NO_ELICITATION_NEEDS_PERSON,
 )
 from as_mcp_server.versions import untested_refusal
 from as_mcp_server.writes import (
@@ -353,6 +354,31 @@ async def test_a_client_without_elicitation_gets_the_a1_message_and_no_write(
     assert str(refused.value) == MSG_NO_ELICITATION
     assert stand.op.applied == []
     assert [line["outcome"] for line in stand.audit()] == ["refused_no_approval"]
+
+
+@pytest.mark.parametrize(
+    ("needs_a_person", "reason"),
+    [
+        (
+            {"auto_reason": "access lists need the approval question"},
+            "access lists need the approval question",
+        ),
+        ({"user_after": {"admin": True}}, "user b would become an administrator"),
+    ],
+)
+async def test_a_client_without_elicitation_is_not_sent_to_auto_mode_that_refuses_too(
+    tmp_path: Path, needs_a_person: dict[str, Any], reason: str
+) -> None:
+    """Claude Desktop cannot ask. Pointing the admin to OPENVPN_AS_APPROVAL=auto for a
+    change that automatic mode refuses as well leads to a second refusal."""
+    stand = Stand(tmp_path)
+    with pytest.raises(ToolError) as refused:
+        await stand.call([*to(2, "a"), *to(2, "b", **needs_a_person)], answer="none")
+    assert str(refused.value) == MSG_NO_ELICITATION_NEEDS_PERSON.format(reason=reason)
+    assert "to make changes without being asked" not in str(refused.value)
+    assert stand.op.applied == []
+    lines = stand.audit()
+    assert [line["outcome"] for line in lines] == ["refused_no_approval"] * 2
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -997,6 +1023,11 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "this change. Use an app that supports MCP elicitation, or set "
         "OPENVPN_AS_APPROVAL=auto in the MCP server settings to make changes without "
         "being asked."
+    )
+    assert texts.MSG_NO_ELICITATION_NEEDS_PERSON == (
+        "Your AI app cannot show an approval prompt, so as-mcp-server did not make "
+        "this change. OPENVPN_AS_APPROVAL=auto does not help here: {reason}. Make the "
+        "change in an app that shows the approval prompt, or in the Admin UI."
     )
     assert texts.MSG_CHANGED == (
         "Changed on the server since the preview; nothing was written."

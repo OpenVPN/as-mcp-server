@@ -38,6 +38,10 @@ its group.
 - `create_support_report` writes one audit line per report (`applied` or `failed`).
 
 ### Changed
+- An app that cannot show the approval question (Claude Desktop) is no longer told to set
+  `OPENVPN_AS_APPROVAL=auto` for a change that automatic mode refuses too: the answer says
+  that automatic mode does not help, gives the reason, and points to an app that asks or to
+  the Admin UI.
 - `update_group(deny=true)` is refused: use `block_group`, which also disconnects the members'
   sessions. `deny=false` and `reset_to_inherited` work as before.
 - The approval question for several items says "K of N items need attention" right under the

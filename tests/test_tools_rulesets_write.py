@@ -21,6 +21,7 @@ from as_mcp_server.texts import (
     AUTO_ACCESS,
     MSG_AUTO_LIMIT,
     MSG_LAST_OWNER,
+    MSG_NO_ELICITATION_NEEDS_PERSON,
     MSG_NO_SUCH_RULESET,
     NOTE_DOMAIN_DENY,
     NOTE_DOMAIN_RULES,
@@ -461,6 +462,20 @@ async def test_automatic_mode_refuses_rule_set_changes(tmp_path: Path) -> None:
     assert str(error.value) == expected
     assert server.writes() == []
     assert [line["outcome"] for line in server.audit()] == ["refused_auto_limit"] * 3
+
+
+async def test_an_app_that_cannot_ask_is_not_sent_to_automatic_mode(
+    tmp_path: Path,
+) -> None:
+    """Claude Desktop: automatic mode would refuse the same change."""
+    server = RuleSetServer(tmp_path)
+    with pytest.raises(ToolError) as error:
+        await server.save({"name": "Web", "owners": ["alice"]}, answer="none")
+    assert str(error.value) == MSG_NO_ELICITATION_NEEDS_PERSON.format(
+        reason=AUTO_ACCESS
+    )
+    assert server.writes() == []
+    assert [line["outcome"] for line in server.audit()] == ["refused_no_approval"]
 
 
 # --- save_access_ruleset: rename -------------------------------------------------

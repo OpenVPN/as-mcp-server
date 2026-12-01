@@ -238,6 +238,9 @@ want the change. An app that cannot show the question gets this answer and nothi
 "Your AI app cannot show an approval prompt, so as-mcp-server did not make this change. Use
 an app that supports MCP elicitation, or set OPENVPN_AS_APPROVAL=auto in the MCP server
 settings to make changes without being asked."
+For a change that automatic mode refuses too (see **Automatic approval** below), the answer
+does not suggest `OPENVPN_AS_APPROVAL=auto`: it says "OPENVPN_AS_APPROVAL=auto does not help
+here", gives the reason, and points to an app that shows the approval prompt, or the Admin UI.
 With an app that speaks the MCP protocol of 2026-07-28 a question stays open for 10 minutes.
 A later answer is refused ("... came more than 10 minutes after the question, or does not
 belong to it. Nothing was changed. ..."), nothing changes and the audit log gets a

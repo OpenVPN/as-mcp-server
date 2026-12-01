@@ -54,6 +54,7 @@ from as_mcp_server.texts import (
     MSG_LATE_ANSWER,
     MSG_LOCKOUT,
     MSG_NO_ELICITATION,
+    MSG_NO_ELICITATION_NEEDS_PERSON,
     WARN_OWN_MFA,
 )
 from as_mcp_server.versions import (
@@ -552,18 +553,18 @@ async def run_write[Item](
             predicted=True,
         )
     own_mfa = own_mfa_reason(own.name, effects)
+    needs_person = (
+        next((plan.auto_reason for plan in plans if plan.auto_reason), None)
+        or auto_limit_reason(effects)
+        or own_mfa
+    )
     if mode == "auto":
-        reason = (
-            next((plan.auto_reason for plan in plans if plan.auto_reason), None)
-            or auto_limit_reason(effects)
-            or own_mfa
-        )
-        if reason is not None:
+        if needs_person is not None:
             raise run.refuse(
                 rows,
                 "refused_auto_limit",
-                MSG_AUTO_LIMIT.format(reason=clean(reason, 300)),
-                error=reason,
+                MSG_AUTO_LIMIT.format(reason=clean(needs_person, 300)),
+                error=needs_person,
                 predicted=True,
             )
         message = next((p.auto_message for p in plans if p.auto_message), None)
@@ -588,8 +589,12 @@ async def run_write[Item](
     if decision is Decision.CANCELLED:
         raise run.refuse(rows, "cancelled", MSG_CANCELLED)
     if decision is Decision.NO_ELICITATION:
-        message = getattr(op, "msg_no_elicitation", MSG_NO_ELICITATION)
-        raise run.refuse(rows, "refused_no_approval", message)
+        message = getattr(op, "msg_no_elicitation", None)
+        if message is None and needs_person is not None:
+            message = MSG_NO_ELICITATION_NEEDS_PERSON.format(
+                reason=clean(needs_person, 300)
+            )
+        raise run.refuse(rows, "refused_no_approval", message or MSG_NO_ELICITATION)
     if decision is Decision.STALE:
         raise run.refuse(rows, "refused_changed", MSG_CHANGED)
 
