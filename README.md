@@ -366,7 +366,9 @@ Secrets are not written to the log. The file is not rotated.
 end a running session when a user is blocked. `update_user` with `deny=false` unblocks.
 `block_group` does the same for a group: it sets `deny` on the group and disconnects the
 members it blocks; a member that sets `deny=false` itself stays allowed and connected, and
-the approval text names it. `update_group` refuses `deny=true`. Moving a user into a blocked
+the approval text names it. The group of the account as-mcp-server signs in with cannot be
+blocked: Access Server refuses that, also when the account sets `deny=false` itself, so the
+tool refuses before it asks. `update_group` refuses `deny=true`. Moving a user into a blocked
 group, or a reset of `deny`, does not disconnect anyone; the approval text and the result name
 the connected users, and `disconnect_vpn_sessions` ends their sessions. Deleting a group does not disconnect anyone either; the approval text lists
 its members.

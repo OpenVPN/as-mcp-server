@@ -85,6 +85,12 @@ MSG_USE_BLOCK_GROUP = (
     "Refused: use block_group to block a group; it also disconnects the members' "
     "sessions."
 )
+MSG_BLOCK_OWN_GROUP = (
+    "Refused: Access Server does not let an admin block the group of its own "
+    "account, and as-mcp-server signs in as {name}, a member of {group}. Nothing was "
+    "changed. Block {group} while signed in as an admin who is not in it, for "
+    "example in the Admin UI."
+)
 AUTO_ACCESS = (
     "access rules and access lists are changed only after the approval question"
 )

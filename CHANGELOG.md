@@ -25,7 +25,9 @@ its group.
   match types `domain`, `subdomain` and `domain_or_subdomain`) and `delete_access_rulesets`. A
   rule with `deny` carries the note that it does not block the address of the host.
 - `block_group`: `deny` on a group, then the running sessions of the members it blocks are
-  disconnected; a member with its own `deny=false` stays connected and is named.
+  disconnected; a member with its own `deny=false` stays connected and is named. The group of
+  the account the server signs in with is refused before the question: Access Server does not
+  let an account block its own group.
 - `reset_user_password`: a new generated password per local user, saved to a file; the old
   one stops working at once, a running VPN session stays connected.
 - `reset_user_mfa`: the user sets up MFA again at the next sign-in; the new secret that

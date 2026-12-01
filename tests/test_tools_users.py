@@ -26,6 +26,7 @@ from as_mcp_server.texts import (
     AUTO_PASSWORD,
     MSG_AUTO_FRESH_GROUP,
     MSG_AUTO_LIMIT,
+    MSG_BLOCK_OWN_GROUP,
     MSG_CANCELLED,
     MSG_CHANGED,
     MSG_GROUP_AND_REMOVE,
@@ -1669,23 +1670,15 @@ async def test_blocking_the_own_group_is_refused_when_the_own_account_inherits_i
                 continue
             with pytest.raises(ToolError) as error:
                 await server.call(tool, args)
+            if tool == "block_group":
+                assert str(error.value) == MSG_BLOCK_OWN_GROUP.format(
+                    name="openvpn", group="staff"
+                )
+                assert server.audit()[before]["outcome"] == "failed"
+                continue
             assert str(error.value) == MSG_LOCKOUT.format(name="openvpn")
             assert server.audit()[before]["outcome"] == "refused_lockout"
         assert server.sent(SET) == [[{"name": "staff", "admin": False}]]
-
-
-async def test_blocking_the_own_group_is_allowed_when_the_own_account_sets_deny_itself(
-    tmp_path: Path,
-) -> None:
-    server = FakeServer(tmp_path)
-    server.users["openvpn"] = {
-        "own": {"admin": True, "deny": False, "deny_web": False},
-        "group": "staff",
-    }
-    result = await server.call("block_group", {"names": ["staff"]})
-    assert only(result)["outcome"] == "done"
-    assert server.value("openvpn", "deny") is False
-    assert server.value("alice", "deny") is True
 
 
 async def test_block_group_sets_deny_then_disconnects_only_blocked_members(
@@ -2041,7 +2034,7 @@ async def test_the_own_group_is_recognised_in_any_letter_case(tmp_path: Path) ->
     server.users["openvpn"]["group"] = "Staff"
     with pytest.raises(ToolError) as error:
         await server.call("block_group", {"names": ["staff"]})
-    assert str(error.value) == MSG_LOCKOUT.format(name="openvpn")
+    assert str(error.value) == MSG_BLOCK_OWN_GROUP.format(name="openvpn", group="staff")
     assert server.written() == []
 
 
@@ -2281,15 +2274,24 @@ async def test_a_delete_is_done_also_when_the_restart_time_cannot_be_read(
 # --- block_group ------------------------------------------------------------------
 
 
-async def test_blocking_the_group_of_the_own_account_is_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("own_deny", [None, False])
+async def test_blocking_the_group_of_the_own_account_is_refused(
+    tmp_path: Path, own_deny: bool | None
+) -> None:
+    """Access Server 3.1.0 and 3.2.4 answer 400 "Cannot block group ... because the
+    current user belongs to this group", also when that account sets deny=false
+    itself (measured 1 Dec 2026)."""
     server = FakeServer(tmp_path)
     server.users["openvpn"]["group"] = "staff"
+    if own_deny is not None:
+        server.users["openvpn"]["own"]["deny"] = own_deny
     server.connect("alice")
+    seen: list[str] = []
     with pytest.raises(ToolError) as error:
-        await server.call("block_group", {"names": ["staff"]})
-    assert str(error.value) == MSG_LOCKOUT.format(name="openvpn")
-    assert server.written() == []
-    assert server.audit()[-1]["outcome"] == "refused_lockout"
+        await server.call("block_group", {"names": ["staff"]}, seen=seen)
+    assert str(error.value) == MSG_BLOCK_OWN_GROUP.format(name="openvpn", group="staff")
+    assert seen == [] and server.written() == []
+    assert server.audit()[-1]["outcome"] == "failed"
 
 
 async def test_update_group_deny_true_points_to_block_group(tmp_path: Path) -> None:

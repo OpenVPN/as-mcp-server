@@ -50,6 +50,7 @@ from as_mcp_server.texts import (
     AUTO_MFA,
     AUTO_PASSWORD,
     MSG_AUTO_FRESH_GROUP,
+    MSG_BLOCK_OWN_GROUP,
     MSG_GROUP_AND_REMOVE,
     MSG_IN_NO_GROUP,
     MSG_MFA_NOT_ALLOWED,
@@ -1204,11 +1205,13 @@ class _BlockGroup:
 
     def plan(self, item: str, before: dict[str, Any], own: Own) -> Plan:
         assert self._group is not None
+        if own.group is not None and own.group.casefold() == item.casefold():
+            # Access Server answers 400 here, whatever deny the own account sets.
+            raise ToolError(
+                MSG_BLOCK_OWN_GROUP.format(name=clean(own.name), group=clean(item))
+            )
         after = group_after(self._group, {"deny": True}, [], own.base, fields=FIELDS)
         effects = [Effect("group", item, _guarded(before), _guarded(after))]
-        if own.group is not None and own.group.casefold() == item.casefold():
-            # The own account follows its group wherever it sets no value itself.
-            effects.append(_member_effect(own.user, after, own.base))
         members = [_member_effect(member, after, own.base) for member in self._members]
         self._blocked = sorted(m.name for m in members if m.after["deny"] is not False)
         kept = sorted(m.name for m in members if m.after["deny"] is False)
@@ -1845,8 +1848,8 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "VPN sessions of the members it blocks (a running session survives a "
             "block otherwise). A member that sets deny=false itself stays allowed "
             "and connected; the approval question names such members. The group "
-            "of the account this server signs in with is refused unless that "
-            "account sets deny=false itself. Unblock with update_group "
+            "of the account this server signs in with is refused: Access Server "
+            "does not let an account block its own group. Unblock with update_group "
             "(deny=false, or reset_to_inherited). The item has 'disconnected': "
             "the members whose sessions were ended." + RESULT_HELP
         ),
