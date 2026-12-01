@@ -416,7 +416,12 @@ Known limits of this release:
   An entry of class `all` written with sacli cannot be written back through the Web API, so a
   change that would have to move it is refused.
 - Domain rules: only the match types `domain`, `subdomain` and `domain_or_subdomain` are
-  offered; rules of type `filter` are shown and can be deleted, never changed.
+  offered; rules of type `filter` are shown and can be deleted, never changed. The domain `*`
+  (or `*.`) means every name: it is written as `domain_or_subdomain` with an empty name, the
+  way the Admin UI writes `*.` (measured on 3.1.0 and 3.2.4: it matches every name; a rule
+  whose name is a literal `*` matches nothing). The first matching rule applies, so a rule
+  at a higher position than an every-name rule never applies; the approval question and the
+  result say so. `list_access_rules` shows such a rule with an empty `match_data`.
 
 ## Configuration reference
 

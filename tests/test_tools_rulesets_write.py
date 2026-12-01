@@ -26,6 +26,7 @@ from as_mcp_server.texts import (
     NOTE_DOMAIN_DENY,
     NOTE_DOMAIN_RULES,
     NOTE_NOT_IN_ADMIN_UI,
+    WARN_RULE_HIDDEN,
 )
 from as_mcp_server.tools_access_write import (
     MSG_BYPASS,
@@ -908,6 +909,73 @@ async def test_a_wildcard_domain_is_refused_with_a_hint_to_match_type(
         "give mcpprobe.test with match_type subdomain"
     ) in str(error.value)
     assert server.writes() == []
+
+
+@pytest.mark.parametrize("star", ["*", "*."])
+async def test_a_star_means_every_name_as_in_the_admin_ui(
+    tmp_path: Path, star: str
+) -> None:
+    """Measured on 3.1.0 and 3.2.4 (1 Dec 2026): domain_or_subdomain with an empty
+    name matches every name, and the Admin UI writes "*." that way; a rule whose
+    name is a literal "*" matches nothing."""
+    server = RuleSetServer(tmp_path)
+    seen: list[str] = []
+    result = await server.rules_call(
+        {"ruleset_id": 1, "add": [{"domain": star, "action": "nat"}]}, seen=seen
+    )
+    assert result["items"][0]["outcome"] == "done"
+    assert server.sent(MODIFY) == [{"add": [new_rule("")]}]
+    assert "    also: adds nat every name (position 300, new)" in seen[0].splitlines()
+    assert NOTE_NOT_IN_ADMIN_UI not in seen[0]
+
+
+async def test_every_name_takes_no_other_match_type(tmp_path: Path) -> None:
+    server = RuleSetServer(tmp_path)
+    with pytest.raises(ToolError) as error:
+        await server.rules_call(
+            {
+                "ruleset_id": 1,
+                "add": [{"domain": "*", "action": "nat", "match_type": "domain"}],
+            }
+        )
+    assert "* means every name" in str(error.value)
+    assert server.writes() == []
+
+
+async def test_a_rule_after_every_name_is_shown_to_have_no_effect(
+    tmp_path: Path,
+) -> None:
+    """First match wins: with every name at 50, the rules at 100 and 200 never
+    apply (measured: a deny after every name did not refuse the name)."""
+    server = RuleSetServer(tmp_path)
+    seen: list[str] = []
+    result = await server.rules_call(
+        {
+            "ruleset_id": 1,
+            "add": [{"domain": "*", "action": "nat", "position": 50}],
+        },
+        seen=seen,
+    )
+    every = "nat every name (position 50, new)"
+    warnings = [
+        WARN_RULE_HIDDEN.format(rule=INTRANET, earlier=every),
+        WARN_RULE_HIDDEN.format(rule=BLOCKED, earlier=every),
+    ]
+    lines = seen[0].splitlines()
+    assert all(f"    also: {warning}" in lines for warning in warnings)
+    assert result["items"][0]["warnings"] == warnings
+
+
+async def test_every_name_after_the_other_rules_warns_about_nothing(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    seen: list[str] = []
+    result = await server.rules_call(
+        {"ruleset_id": 1, "add": [{"domain": "*", "action": "nat"}]}, seen=seen
+    )
+    assert "has no effect" not in seen[0]
+    assert "warnings" not in result["items"][0]
 
 
 async def test_a_name_that_is_not_a_domain_is_refused(tmp_path: Path) -> None:

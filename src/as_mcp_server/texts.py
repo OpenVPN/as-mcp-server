@@ -140,6 +140,7 @@ MSG_NO_SUCH_ENTRY = "Refused: the access list of {owner} has no entry {entry}."
 WARN_HIDDEN = (
     "{entry} has no effect: {earlier} comes first and matches the same traffic."
 )
+WARN_RULE_HIDDEN = "{rule} has no effect: {earlier} comes first and matches every name."
 MSG_NO_ACCESS_CHANGE = (
     "Refused: nothing to change. Give at least one entry to add or to remove."
 )

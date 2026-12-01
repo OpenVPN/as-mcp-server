@@ -47,6 +47,7 @@ from as_mcp_server.texts import (
     NOTE_GLOBAL_IP,
     NOTE_NOT_IN_ADMIN_UI,
     WARN_HIDDEN,
+    WARN_RULE_HIDDEN,
 )
 from as_mcp_server.writes import (
     DESTRUCTIVE,
@@ -128,6 +129,13 @@ PHRASES = {
     "subdomain": "subdomains of {domain}",
     "domain_or_subdomain": "{domain} and its subdomains",
 }
+# domain_or_subdomain with an empty name matches every name (measured on 3.1.0 and
+# 3.2.4); the Admin UI writes the address "*." this way. A literal "*" matches nothing.
+EVERY_NAME = ""
+MSG_EVERY_NAME_TYPE = (
+    "* means every name, which Access Server matches only with match_type "
+    "domain_or_subdomain"
+)
 MSG_NO_RULE_CHANGE = (
     "Refused: nothing to change. Give at least one rule to add, update or delete."
 )
@@ -217,6 +225,8 @@ def _domain(value: str) -> str:
     name = value.lower()
     if name.endswith("."):
         name = name[:-1]
+    if name == "*":
+        return EVERY_NAME
     if name.startswith("*."):
         under = name[2:]
         raise ValueError(
@@ -245,7 +255,10 @@ class RuleParam(BaseModel):
     domain: str = Field(
         min_length=1,
         max_length=254,
-        description="Domain name, such as intranet.example.com; no wildcards.",
+        description=(
+            "Domain name, such as intranet.example.com, or * for every name (the "
+            "Admin UI shows it as *.); no other wildcards."
+        ),
     )
     match_type: MatchType = Field(
         "domain_or_subdomain",
@@ -274,6 +287,12 @@ class RuleParam(BaseModel):
     def _valid_comment(cls, value: str) -> str:
         return _one_line(value)  # type: ignore[return-value]
 
+    @model_validator(mode="after")
+    def _every_name_type(self) -> RuleParam:
+        if self.domain == EVERY_NAME and self.match_type != "domain_or_subdomain":
+            raise ValueError(MSG_EVERY_NAME_TYPE)
+        return self
+
 
 class RuleUpdateParam(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -294,6 +313,15 @@ class RuleUpdateParam(BaseModel):
     @classmethod
     def _valid_comment(cls, value: str | None) -> str | None:
         return _one_line(value)
+
+    @model_validator(mode="after")
+    def _every_name_type(self) -> RuleUpdateParam:
+        if self.domain == EVERY_NAME and self.match_type not in (
+            None,
+            "domain_or_subdomain",
+        ):
+            raise ValueError(MSG_EVERY_NAME_TYPE)
+        return self
 
 
 @dataclass(frozen=True)
@@ -862,6 +890,7 @@ class _ModifyAccessRules:
     _rules: list[dict[str, Any]] = field(default_factory=list)
     _send: list[dict[str, Any]] = field(default_factory=list)
     _wanted: list[dict[str, Any]] = field(default_factory=list)
+    _hidden: list[str] = field(default_factory=list)
 
     def key(self, item: _RuleChange) -> str:
         return str(item.ruleset_id)
@@ -911,6 +940,10 @@ class _ModifyAccessRules:
                 "comment": update.comment,
             }
             new = {**old, **{k: v for k, v in given.items() if v is not None}}
+            if new.get("match_data") == EVERY_NAME:
+                if update.match_type not in (None, "domain_or_subdomain"):
+                    raise ToolError(f"Refused: {MSG_EVERY_NAME_TYPE}.")
+                new["match_type"] = "domain_or_subdomain"
             diffs = [
                 f"{word} {_value(old.get(key))} -> {_value(new.get(key))}"
                 for key, word in _RULE_FIELDS
@@ -954,6 +987,8 @@ class _ModifyAccessRules:
         if any(_not_in_admin_ui(rule) for rule in (*changed, *added)):
             effects.append(NOTE_NOT_IN_ADMIN_UI)
             self.note = f"{self.note} {NOTE_NOT_IN_ADMIN_UI}"
+        self._hidden = _rule_warnings(wanted)
+        effects.extend(self._hidden)
         self._send = [*changed, *added]
         self._wanted = wanted
         shown = (
@@ -981,7 +1016,10 @@ class _ModifyAccessRules:
             body["delete"] = list(item.delete)
         answer = await client.post("/access/rules/modify", body)
         added = answer.get("added") if isinstance(answer, dict) else None
-        return {"added": added if isinstance(added, list) else []}
+        result: dict[str, Any] = {"added": added if isinstance(added, list) else []}
+        if self._hidden:
+            result["warnings"] = list(self._hidden)
+        return result
 
     async def verify(
         self, client: AccessServerClient, item: _RuleChange
@@ -1044,9 +1082,35 @@ def _not_in_admin_ui(rule: dict[str, Any]) -> bool:
     )
 
 
+def _every_name(rule: dict[str, Any]) -> bool:
+    return (
+        rule.get("type") == RULE_TYPE
+        and rule.get("match_type") == "domain_or_subdomain"
+        and rule.get("match_data") == EVERY_NAME
+    )
+
+
+def _rule_warnings(rules: list[dict[str, Any]]) -> list[str]:
+    """First match wins: a rule behind an every-name rule never applies."""
+    every = [r for r in rules if _every_name(r) and isinstance(r.get("position"), int)]
+    if not every:
+        return []
+    first = min(every, key=lambda rule: rule["position"])
+    return [
+        WARN_RULE_HIDDEN.format(rule=_rule_label(rule), earlier=_rule_label(first))
+        for rule in sorted(
+            (r for r in rules if isinstance(r.get("position"), int)),
+            key=lambda rule: rule["position"],
+        )
+        if rule is not first and rule["position"] > first["position"]
+    ]
+
+
 def _rule_label(rule: dict[str, Any]) -> str:
     domain, match = rule.get("match_data"), rule.get("match_type")
-    if rule.get("type") == RULE_TYPE and match in PHRASES:
+    if _every_name(rule):
+        kind, phrase = "", "every name"
+    elif rule.get("type") == RULE_TYPE and match in PHRASES:
         kind, phrase = "", PHRASES[match].format(domain=domain)
     else:
         kind, phrase = f"{rule.get('type')} ", f"{match} {domain}"

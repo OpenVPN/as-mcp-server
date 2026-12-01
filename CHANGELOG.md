@@ -23,7 +23,9 @@ its group.
   new name and comment), `assign_access_ruleset` (give, move to another position, take away;
   never from the last owner), `modify_access_rules` (add, change by id, delete, in one request;
   match types `domain`, `subdomain` and `domain_or_subdomain`) and `delete_access_rulesets`. A
-  rule with `deny` carries the note that it does not block the address of the host.
+  rule with `deny` carries the note that it does not block the address of the host. The domain
+  `*` (or `*.`) means every name, written as the Admin UI writes `*.`; a rule behind it in the
+  same rule set is named as one that has no effect.
 - `block_group`: `deny` on a group, then the running sessions of the members it blocks are
   disconnected; a member with its own `deny=false` stays connected and is named. The group of
   the account the server signs in with is refused before the question: Access Server does not

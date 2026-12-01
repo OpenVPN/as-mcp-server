@@ -1112,6 +1112,9 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
     assert texts.WARN_HIDDEN == (
         "{entry} has no effect: {earlier} comes first and matches the same traffic."
     )
+    assert texts.WARN_RULE_HIDDEN == (
+        "{rule} has no effect: {earlier} comes first and matches every name."
+    )
     assert texts.MSG_GROUP_AND_REMOVE == (
         "Refused: give group or remove_from_group, not both."
     )
