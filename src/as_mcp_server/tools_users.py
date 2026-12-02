@@ -126,7 +126,7 @@ TOOLS = (
 NO_SERVER_MFA = ("saml", "pas_only")
 MAX_NAME = 128
 MAX_MEMBERS_SHOWN = 20
-# A side effect line of the preview is cut at 300 characters.
+# Member names in one line of the approval question, then "and <n> more".
 MAX_MEMBERS_TEXT = 220
 # Measured on 3.1.0 and 3.2.4: the members get the values of the new group at
 # once, but the firewall of the server keeps the access rules of the deleted one.

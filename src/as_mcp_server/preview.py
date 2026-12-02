@@ -23,6 +23,10 @@ _BREAKS = {"Zl", "Zp"}
 _DROPPED = {"Cc", "Cf", "Cs", "Co", "Cn"}
 _BRAILLE_BLANK = chr(0x2800)
 NAME_LIMIT = 300
+# A line under an item of the approval text. Lists in it end with "and <n> more"
+# before that, so the person who approves sees how much is not shown.
+LINE_LIMIT = 1200
+LIST_LIMIT = 900
 HIDDEN = " (the real name holds characters that are not shown here)"
 # Some apps show only the first three lines of the approval text.
 HEAD_NAMES = 3
@@ -52,6 +56,18 @@ def clean(text: Any, limit: int = 120) -> str:
     if len(cleaned) > limit:
         return cleaned[: limit - len(CUT)] + CUT
     return cleaned
+
+
+def some(parts: Sequence[Any], limit: int = LIST_LIMIT) -> str:
+    """The first parts, as many as fit `limit` characters, then "and <n> more"."""
+    listed: list[str] = []
+    for part in parts:
+        text = clean(part, NAME_LIMIT)
+        if listed and len(", ".join([*listed, text])) > limit:
+            break
+        listed.append(text)
+    rest = len(parts) - len(listed)
+    return ", ".join(listed) + (f" and {rest} more" if rest else "")
 
 
 def shown_name(text: Any) -> str:
@@ -112,9 +128,9 @@ def render(
         flagged = [item for item in items if item.warnings]
         if flagged:
             lines.append(f"{len(flagged)} of {len(items)} items need attention")
-        lines.extend(f"Warning: {clean(warning, 300)}" for warning in warnings)
+        lines.extend(f"Warning: {clean(warning, LINE_LIMIT)}" for warning in warnings)
         lines.extend(
-            f"Warning: {_head_name(item.target)}: {clean(warning, 300)}"
+            f"Warning: {_head_name(item.target)}: {clean(warning, LINE_LIMIT)}"
             for item in flagged
             for warning in item.warnings
         )
@@ -128,18 +144,18 @@ def render(
         for field, (before, after) in item.changes.items():
             lines.append(f"    {clean(field)}: {_shown(before)} -> {_shown(after)}")
         effects = item.side_effects if several else (*item.side_effects, *item.warnings)
-        lines.extend(f"    also: {clean(effect, 300)}" for effect in effects)
+        lines.extend(f"    also: {clean(effect, LINE_LIMIT)}" for effect in effects)
         if item.order_after is not None:
             lines.append(
                 "    order after the change:" + ("" if item.order_after else " (empty)")
             )
             lines.extend(
-                f"      {number}. {clean(entry, 300)}"
+                f"      {number}. {clean(entry, LINE_LIMIT)}"
                 for number, entry in enumerate(item.order_after, 1)
             )
     if warnings and not several:
         lines.append("")
-        lines.extend(f"Warning: {clean(warning, 300)}" for warning in warnings)
+        lines.extend(f"Warning: {clean(warning, LINE_LIMIT)}" for warning in warnings)
     return "\n".join(lines)
 
 

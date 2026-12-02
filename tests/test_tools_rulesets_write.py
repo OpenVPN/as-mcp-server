@@ -563,6 +563,33 @@ async def test_delete_names_every_owner_and_the_rule_count(tmp_path: Path) -> No
     assert result["notes"] == [NOTE_DOMAIN_RULES]
 
 
+@pytest.mark.parametrize(("count", "shown"), [(12, 12), (60, None)])
+async def test_delete_names_many_owners_or_says_how_many_more(
+    tmp_path: Path, count: int, shown: int | None
+) -> None:
+    """QA: the question cut 12 owners after 9."""
+    server = RuleSetServer(tmp_path)
+    server.owners = [
+        {"owner": f"qa-user-{n:02}", "owner_type": "user", "id": 1, "position": n}
+        for n in range(1, count + 1)
+    ]
+    seen: list[str] = []
+    await server.delete([1], seen=seen)
+    line = next(
+        line
+        for line in seen[0].splitlines()
+        if line.startswith("    also: owners that lose it")
+    )
+    named = line.count("qa-user-")
+    if shown is not None:
+        assert named == shown
+        assert line.endswith(f"qa-user-{count:02} (user) at position {count}")
+    else:
+        assert 12 < named < count
+        assert line.endswith(f" and {count - named} more")
+    assert "…" not in seen[0].split("\n\n", 1)[1]
+
+
 async def test_delete_of_an_unknown_id_is_refused(tmp_path: Path) -> None:
     server = RuleSetServer(tmp_path)
     with pytest.raises(ToolError) as error:

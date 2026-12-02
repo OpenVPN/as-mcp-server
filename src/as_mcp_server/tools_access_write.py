@@ -35,7 +35,7 @@ from as_mcp_server.access_lists import (
 )
 from as_mcp_server.client import AccessServerClient, RequestTimeoutError
 from as_mcp_server.effective import DEFAULT_RECORD, CannotCompute
-from as_mcp_server.preview import PreviewItem, clean
+from as_mcp_server.preview import PreviewItem, clean, some
 from as_mcp_server.texts import (
     AUTO_ACCESS,
     MSG_LAST_OWNER,
@@ -568,7 +568,7 @@ class _SaveAccessRuleset:
             PreviewItem(
                 f"{before['name']} (id {item.ruleset_id})",
                 changes,
-                (f"owners keep it: {', '.join(before['owners'])}",),
+                (f"owners keep it: {some(before['owners'])}",),
             ),
             auto_reason=AUTO_ACCESS,
         )
@@ -663,7 +663,7 @@ class _DeleteAccessRulesets:
 
     def plan(self, item: int, before: dict[str, Any], own: Own) -> Plan:
         if before["owners"]:
-            owners = f"owners that lose it: {', '.join(before['owners'])}"
+            owners = f"owners that lose it: {some(before['owners'])}"
         else:
             owners = "it has no owner, so Access Server does not list it or its name"
         count = before["rules"]
@@ -780,8 +780,7 @@ class _AssignAccessRuleset:
             if not keep:
                 raise ToolError(MSG_LAST_OWNER.format(id=self.ruleset_id))
             effects = [
-                "owners that keep it: "
-                + ", ".join(_state(self.ruleset_id, keep)["owners"])
+                "owners that keep it: " + some(_state(self.ruleset_id, keep)["owners"])
             ]
             return Plan(
                 PreviewItem(
@@ -816,7 +815,7 @@ class _AssignAccessRuleset:
         if others:
             effects.append(
                 "its other rule sets: "
-                + ", ".join(_holding(None, others)["other_rule_sets"])
+                + some(_holding(None, others)["other_rule_sets"])
             )
         return Plan(
             PreviewItem(

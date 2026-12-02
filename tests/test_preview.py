@@ -6,7 +6,16 @@ from __future__ import annotations
 import pytest
 
 from as_mcp_server.effective import UNKNOWN
-from as_mcp_server.preview import CUT, HIDDEN, PreviewItem, clean, render, shown_name
+from as_mcp_server.preview import (
+    CUT,
+    HIDDEN,
+    LINE_LIMIT,
+    PreviewItem,
+    clean,
+    render,
+    shown_name,
+    some,
+)
 
 URL = "https://as.example:943"
 
@@ -256,9 +265,16 @@ def test_a_side_effect_only_some_items_have_stays_out_of_the_totals() -> None:
 
 
 def test_a_long_side_effect_is_cut_in_the_totals_and_the_warning_count_stays() -> None:
-    text = render(URL, "Delete group", [PreviewItem("g", {}, ("m" * 500,))], ["w"])
+    text = render(URL, "Delete group", [PreviewItem("g", {}, ("m" * 2000,))], ["w"])
     assert text.splitlines()[2] == "Total: " + "m" * 99 + CUT + ", 1 warning"
-    assert "    also: " + "m" * 299 + CUT in text.splitlines()
+    assert "    also: " + "m" * (LINE_LIMIT - 1) + CUT in text.splitlines()
+
+
+def test_a_list_names_what_fits_and_counts_the_rest() -> None:
+    assert some(["a", "b", "c"]) == "a, b, c"
+    assert some(["a", "b", "c"], limit=4) == "a, b and 1 more"
+    assert some([]) == ""
+    assert some(["x" * 400, "y"], limit=10) == "x" * 299 + CUT + " and 1 more"
 
 
 def test_a_target_in_the_action_line_is_one_short_piece_of_that_line() -> None:

@@ -190,6 +190,41 @@ async def test_the_preview_shows_the_list_after_the_change_in_order(
     assert "takes effect only after a warm restart" in text.splitlines()[2]
 
 
+async def test_forty_services_are_shown_in_full(tmp_path: Path) -> None:
+    """QA: the question cut such an entry after about 27 services."""
+    server = FakeServer(tmp_path, lists=[WIDE])
+    services = [{"protocol": "tcp", "port": port} for port in range(8001, 8041)]
+    entry = {**DENY_HOST, "services": services}
+    seen: list[str] = []
+    await server.call({"owner": "alice", "add": [entry]}, seen=seen)
+    (text,) = seen
+    label = "deny 10.0.0.5/32 " + ", ".join(f"tcp/{p}" for p in range(8001, 8041))
+    assert f"also: adds {label} (route) in front of allow 10.0.0.0/24" in text
+    assert f"      1. {label} (route)\n" in text
+    assert "…" not in text.split("\n\n", 1)[1]
+
+
+async def test_a_longer_list_of_services_says_how_many_are_not_shown(
+    tmp_path: Path,
+) -> None:
+    server = FakeServer(tmp_path, lists=[WIDE])
+    services = [
+        {"protocol": "udp", "port": port, "end_port": port + 9}
+        for port in range(10000, 11000, 10)
+    ]
+    seen: list[str] = []
+    await server.call(
+        {"owner": "alice", "add": [{**DENY_HOST, "services": services}]}, seen=seen
+    )
+    (text,) = seen
+    order = next(line for line in text.splitlines() if line.startswith("      1. "))
+    assert order.startswith("      1. deny 10.0.0.5/32 udp/10000-10009, ")
+    shown = order.count("udp/")
+    assert 20 < shown < 100
+    assert order.endswith(f" and {100 - shown} more (route)")
+    assert "…" not in text.split("\n\n", 1)[1]
+
+
 async def test_the_result_says_a_warm_restart_is_needed(tmp_path: Path) -> None:
     server = FakeServer(tmp_path, lists=[WIDE])
     result = await server.call({"owner": "alice", "add": [DENY_HOST]})

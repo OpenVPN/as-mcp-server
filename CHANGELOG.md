@@ -60,6 +60,9 @@ its group.
   so. Before, only the calls inside one process took turns.
 - The approval question for several items says "K of N items need attention" right under the
   action line, followed by the warnings, so apps that show three lines show them.
+- The approval question no longer cuts a line under an item at 300 characters without saying
+  so: such a line holds up to 1200 characters, and a list in it (services of an access-list
+  entry, owners of a rule set) ends with "and N more" when it does not fit.
 - The server instructions of write mode name `block_group`, the warm restart after an
   access-list change, and that a domain rule with `deny` does not block an address.
 - `requires-python` is `>=3.12,<3.15`: some dependencies have no Windows build for Python

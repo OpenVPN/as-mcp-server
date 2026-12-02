@@ -14,7 +14,7 @@ from ipaddress import IPv4Network
 from typing import Any, Literal
 
 from as_mcp_server.effective import CannotCompute
-from as_mcp_server.preview import clean
+from as_mcp_server.preview import clean, some
 from as_mcp_server.texts import (
     MSG_CONFLICT_ENTRY,
     MSG_DUPLICATE_ENTRY,
@@ -27,6 +27,8 @@ OWNER_KEY: dict[Kind, str] = {"user": "username", "group": "groupname"}
 LIST_TYPE = "access_to_ipv4"
 ALL_PORTS = (0, 65535)
 ANY_ICMP = "icmp-any"
+# Two entries fit one line of the approval question.
+SERVICES_LIMIT = 500
 # The names Access Server accepts (measured on 3.1.0 and 3.2.4; others are a 400).
 ICMP_TYPES = (
     "icmp-any",
@@ -148,7 +150,7 @@ class Entry:
 
     def label(self) -> str:
         action = "allow" if self.accept else "deny"
-        services = ", ".join(service.label() for service in self.services)
+        services = some([s.label() for s in self.services], SERVICES_LIMIT)
         middle = f" {services}" if services else ""
         return f"{action} {self.network}{middle} ({self.via})"
 
