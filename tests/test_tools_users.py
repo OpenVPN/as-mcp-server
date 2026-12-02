@@ -2401,6 +2401,31 @@ async def test_a_group_with_no_connected_member_disconnects_nobody(
     assert server.written() == [SET]
 
 
+async def test_two_groups_in_one_call_each_disconnect_their_own_members(
+    tmp_path: Path,
+) -> None:
+    """QA TC624: the second group's members were cut under the first item, and the
+    first group's member stayed connected."""
+    server = FakeServer(tmp_path)
+    server.groups["contractors"] = {"own": {}}
+    server.users["dave"] = {"own": {}, "group": "contractors"}
+    server.connect("alice")
+    server.connect("dave", 1)
+    server.connect("carol", 2)  # in no group
+    seen: list[str] = []
+    result = await server.call(
+        "block_group", {"names": ["staff", "contractors"]}, seen=seen
+    )
+    staff, contractors = result["items"]
+    assert (staff["target"], staff["outcome"]) == ("staff", "done")
+    assert staff["disconnected"] == ["alice"]
+    assert (contractors["target"], contractors["outcome"]) == ("contractors", "done")
+    assert contractors["disconnected"] == ["dave"]
+    assert [s["username"] for s in server.sessions] == ["carol"]
+    assert "    also: disconnects the VPN sessions of 1 member(s): alice" in seen[0]
+    assert "    also: disconnects the VPN sessions of 1 member(s): dave" in seen[0]
+
+
 async def test_a_user_name_is_refused_as_a_group(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     with pytest.raises(ToolError) as error:

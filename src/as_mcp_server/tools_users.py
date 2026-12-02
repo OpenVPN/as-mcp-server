@@ -1204,9 +1204,9 @@ class _BlockGroup:
     _group: dict[str, Any] | None = None
     _members: list[dict[str, Any]] = field(default_factory=list)
     _sessions: list[dict[str, Any]] = field(default_factory=list)
-    # Members whose deny is true (or not known) after the block, and those whose
-    # sessions were ended.
-    _blocked: list[str] = field(default_factory=list)
+    # Per group of the call: members whose deny is true (or not known) after the
+    # block. Then those whose sessions were ended.
+    _blocked: dict[str, list[str]] = field(default_factory=dict)
     _disconnected: list[str] = field(default_factory=list)
 
     def key(self, item: str) -> str:
@@ -1233,10 +1233,11 @@ class _BlockGroup:
         after = group_after(self._group, {"deny": True}, [], own.base, fields=FIELDS)
         effects = [Effect("group", item, _guarded(before), _guarded(after))]
         members = [_member_effect(member, after, own.base) for member in self._members]
-        self._blocked = sorted(m.name for m in members if m.after["deny"] is not False)
+        blocked = sorted(m.name for m in members if m.after["deny"] is not False)
+        self._blocked[self.key(item)] = blocked
         kept = sorted(m.name for m in members if m.after["deny"] is False)
         connected = {session.get("username") for session in self._sessions}
-        cut = [name for name in self._blocked if name in connected]
+        cut = [name for name in blocked if name in connected]
         lines = ["the group is blocked already"] if before["deny"] is True else []
         lines.append(f"the group has {len(members)} member(s)")
         lines.append(
@@ -1265,7 +1266,7 @@ class _BlockGroup:
         self._disconnected = []
         names: list[str] = []
         try:
-            sessions = await sessions_of(client, self._blocked)
+            sessions = await sessions_of(client, self._blocked[self.key(item)])
             names = sorted({str(session["username"]) for session in sessions})
             for name in names:
                 await disconnect(client, user=name)
@@ -1285,7 +1286,7 @@ class _BlockGroup:
             raise Partial(
                 ["written"], "Access Server does not show the group as blocked"
             )
-        sessions = await sessions_of(client, self._blocked)
+        sessions = await sessions_of(client, self._blocked[self.key(item)])
         left = [
             name
             for name in sorted({str(session["username"]) for session in sessions})

@@ -517,6 +517,45 @@ async def test_block_group_disconnects_the_members_it_blocks(scratch) -> None:
     assert [line["tool"] for line in scratch.live.audit()][-1] == "block_group"
 
 
+async def test_two_groups_in_one_call_each_disconnect_their_own_members(
+    scratch,
+) -> None:
+    """QA TC624: each item disconnects the members of its own group."""
+    require_client_image()
+    first_user, second_user = scratch.user, scratch.other
+    await scratch.call(
+        "create_user", {"users": [{"username": first_user}, {"username": second_user}]}
+    )
+    await scratch.call(
+        "update_user", {"usernames": [first_user, second_user], "autologin": True}
+    )
+    first = await scratch.connect(
+        first_user, await scratch.autologin_profile(first_user)
+    )
+    second = await scratch.connect(
+        second_user, await scratch.autologin_profile(second_user)
+    )
+    for group in (scratch.group, scratch.group2):
+        await scratch.call("create_group", {"name": group})
+    await scratch.call(
+        "update_user", {"usernames": [first_user], "group": scratch.group}
+    )
+    await scratch.call(
+        "update_user", {"usernames": [second_user], "group": scratch.group2}
+    )
+
+    result = await scratch.call(
+        "block_group", {"names": [scratch.group, scratch.group2]}
+    )
+    one, two = result["items"]
+    assert (one["outcome"], one["disconnected"]) == ("done", [first_user]), one
+    assert (two["outcome"], two["disconnected"]) == ("done", [second_user]), two
+    assert first.wait_exited(), first.log()[-600:]
+    assert second.wait_exited(), second.log()[-600:]
+    assert await scratch.sessions(first_user) == []
+    assert await scratch.sessions(second_user) == []
+
+
 async def test_remove_from_group_leaves_the_user_in_no_group(scratch) -> None:
     require_client_image()
     name, group = scratch.user, scratch.group
