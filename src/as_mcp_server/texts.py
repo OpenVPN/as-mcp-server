@@ -17,9 +17,10 @@ MSG_NO_ELICITATION_NEEDS_PERSON = (
 )
 MSG_CHANGED = "Changed on the server since the preview; nothing was written."
 MSG_WRITE_BUSY = (
-    "Refused: another as-mcp-server process on this computer is changing this "
-    "Access Server and did not finish within {seconds:g} seconds. Nothing was "
-    "changed. Call {tool} again in a moment."
+    "Action blocked: Another `as-mcp-server` process on this machine is currently "
+    "modifying this OpenVPN Access Server instance and did not complete within "
+    "{seconds:g} seconds. No changes were made. Wait a moment, then run `{tool}` "
+    "again."
 )
 MSG_LATE_ANSWER = (
     "Refused: the answer to the approval question of {tool} came more than 10 minutes "
@@ -152,7 +153,12 @@ MSG_NO_SUCH_ENTRY = "Refused: the access list of {owner} has no entry {entry}."
 WARN_HIDDEN = (
     "{entry} has no effect: {earlier} comes first and matches the same traffic."
 )
-WARN_RULE_HIDDEN = "{rule} has no effect: {earlier} comes first and matches every name."
+WARN_RULE_HIDDEN = (
+    "This rule will have no effect: `{rule}` ({where}). Because the rule "
+    "`{earlier}` ({earlier_where}) is evaluated first and matches all domain "
+    "names, OpenVPN Access Server never reaches the `{action}` rule. To apply the "
+    "`{action}` rule, place it before position {position}."
+)
 MSG_NO_ACCESS_CHANGE = (
     "Refused: nothing to change. Give at least one entry to add or to remove."
 )

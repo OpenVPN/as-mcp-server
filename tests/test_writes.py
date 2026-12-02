@@ -1128,8 +1128,12 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
     assert texts.WARN_HIDDEN == (
         "{entry} has no effect: {earlier} comes first and matches the same traffic."
     )
+    # Wording of Iulian, 2 Dec 2026.
     assert texts.WARN_RULE_HIDDEN == (
-        "{rule} has no effect: {earlier} comes first and matches every name."
+        "This rule will have no effect: `{rule}` ({where}). Because the rule "
+        "`{earlier}` ({earlier_where}) is evaluated first and matches all domain "
+        "names, OpenVPN Access Server never reaches the `{action}` rule. To apply the "
+        "`{action}` rule, place it before position {position}."
     )
     # Wording of Iulian, 1 Dec 2026.
     assert texts.MSG_BLOCK_OWN_GROUP == (
@@ -1143,10 +1147,12 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "{name} has its own access list, so Access Server keeps giving {name} a VPN "
         "address from the same address pool as now until a warm restart (warm_restart)."
     )
+    # Wording of Iulian, 2 Dec 2026.
     assert texts.MSG_WRITE_BUSY == (
-        "Refused: another as-mcp-server process on this computer is changing this "
-        "Access Server and did not finish within {seconds:g} seconds. Nothing was "
-        "changed. Call {tool} again in a moment."
+        "Action blocked: Another `as-mcp-server` process on this machine is currently "
+        "modifying this OpenVPN Access Server instance and did not complete within "
+        "{seconds:g} seconds. No changes were made. Wait a moment, then run `{tool}` "
+        "again."
     )
     assert texts.MSG_GROUP_AND_REMOVE == (
         "Refused: give group or remove_from_group, not both."

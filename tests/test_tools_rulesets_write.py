@@ -983,10 +983,19 @@ async def test_a_rule_after_every_name_is_shown_to_have_no_effect(
         },
         seen=seen,
     )
-    every = "nat every name (position 50, new)"
     warnings = [
-        WARN_RULE_HIDDEN.format(rule=INTRANET, earlier=every),
-        WARN_RULE_HIDDEN.format(rule=BLOCKED, earlier=every),
+        WARN_RULE_HIDDEN.format(
+            rule="nat intranet.example.com and its subdomains",
+            where="position 100, rule 1",
+            earlier="nat every name",
+            earlier_where="position 50, new",
+            action="nat",
+            position=50,
+        ),
+        "This rule will have no effect: `deny blocked.example.com` (position 200, "
+        "rule 2). Because the rule `nat every name` (position 50, new) is evaluated "
+        "first and matches all domain names, OpenVPN Access Server never reaches the "
+        "`deny` rule. To apply the `deny` rule, place it before position 50.",
     ]
     lines = seen[0].splitlines()
     assert all(f"    also: {warning}" in lines for warning in warnings)

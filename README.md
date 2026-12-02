@@ -349,8 +349,8 @@ next), `failed`, `refused_changed` (the state changed since you approved), `unkn
 per agent session or subagent. The processes on one computer that share the config dir and
 write to the same Access Server take turns: the second one waits until the first has written
 and read back. If it waits longer than 60 seconds, nothing is written: the call is refused
-("Refused: another as-mcp-server process on this computer is changing this Access Server
-...") and the audit log has `failed` for every item. Other computers, the Admin UI and `sacli`
+("Action blocked: Another `as-mcp-server` process on this machine is currently modifying
+this OpenVPN Access Server instance ...") and the audit log has `failed` for every item. Other computers, the Admin UI and `sacli`
 do not take part: for them the read after the approval is the check.
 
 **Secrets go to files, not to the model.** Profiles, download links, generated passwords and

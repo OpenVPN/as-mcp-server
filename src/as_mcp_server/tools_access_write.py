@@ -1096,7 +1096,14 @@ def _rule_warnings(rules: list[dict[str, Any]]) -> list[str]:
         return []
     first = min(every, key=lambda rule: rule["position"])
     return [
-        WARN_RULE_HIDDEN.format(rule=_rule_label(rule), earlier=_rule_label(first))
+        WARN_RULE_HIDDEN.format(
+            rule=_rule_name(rule),
+            where=_rule_place(rule),
+            earlier=_rule_name(first),
+            earlier_where=_rule_place(first),
+            action=rule.get("action"),
+            position=first["position"],
+        )
         for rule in sorted(
             (r for r in rules if isinstance(r.get("position"), int)),
             key=lambda rule: rule["position"],
@@ -1106,6 +1113,10 @@ def _rule_warnings(rules: list[dict[str, Any]]) -> list[str]:
 
 
 def _rule_label(rule: dict[str, Any]) -> str:
+    return f"{_rule_name(rule)} ({_rule_place(rule)})"
+
+
+def _rule_name(rule: dict[str, Any]) -> str:
     domain, match = rule.get("match_data"), rule.get("match_type")
     if _every_name(rule):
         kind, phrase = "", "every name"
@@ -1113,9 +1124,12 @@ def _rule_label(rule: dict[str, Any]) -> str:
         kind, phrase = "", PHRASES[match].format(domain=domain)
     else:
         kind, phrase = f"{rule.get('type')} ", f"{match} {domain}"
+    return f"{kind}{rule.get('action')} {phrase}"
+
+
+def _rule_place(rule: dict[str, Any]) -> str:
     where = f"rule {rule['id']}" if "id" in rule else "new"
-    position = rule.get("position")
-    return f"{kind}{rule.get('action')} {phrase} (position {position}, {where})"
+    return f"position {rule.get('position')}, {where}"
 
 
 def _rule_labels(rules: list[dict[str, Any]]) -> list[str]:
