@@ -371,8 +371,8 @@ agent that can read files on your machine (Claude Code, Codex) can read this fol
 **Audit log.** Every change the server tried, and every one it refused or you cancelled, is
 one JSON line per item in `<config dir>/audit.jsonl`: time, tool, target, outcome, approval
 mode, server, the state before and after. A call whose arguments are invalid by themselves
-(for example `update_user` with `deny=true`, or no field at all) is turned down before any
-check and leaves no line. Saving a support report changes nothing but leaves one line
+(for example `update_user` with `deny=true`, no field at all, or more than 100 items) is
+turned down before any check and leaves no line. Saving a support report changes nothing but leaves one line
 (outcome `applied` or `failed`), so repeated reports can be seen.
 Secrets are not written to the log. The file is not rotated.
 

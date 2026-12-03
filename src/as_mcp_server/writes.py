@@ -488,11 +488,9 @@ async def run_write[Item](
     if not items:
         raise ToolError("Refused: the list is empty; give at least one item.")
     if len(items) > MAX_ITEMS:
-        raise run.refuse(
-            [_Row(f"{len(items)} items")],
-            "failed",
+        raise ToolError(
             f"Refused: {len(items)} items in one call; the limit is {MAX_ITEMS}. "
-            "Nothing was changed.",
+            "Nothing was changed."
         )
     rows = [_Row(shown_name(op.target(item))) for item in items]
     if len(rows) > 1:

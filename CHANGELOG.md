@@ -62,6 +62,9 @@ its group.
   share the config dir write to the same Access Server one after another (a file lock, freed
   when a process ends). A process that waits longer than 60 seconds writes nothing and says
   so. Before, only the calls inside one process took turns.
+- A call with more than 100 items leaves no line in the audit log, like every call whose
+  arguments are invalid by themselves. Before, the tools of 0.2.0 wrote one line `failed`
+  for it and the new tools none.
 - The approval question for several items says "K of N items need attention" right under the
   action line, followed by the warnings, so apps that show three lines show them.
 - The approval question no longer cuts a line under an item at 300 characters without saying

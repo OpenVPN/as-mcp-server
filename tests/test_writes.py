@@ -609,7 +609,8 @@ async def test_more_than_100_items_and_duplicates_are_refused(tmp_path: Path) ->
         await stand.call([])
     assert stand.op.events == []  # refused before any read
     assert stand.router.requests == []  # and before any request
-    assert [line["target"] for line in stand.audit()] == ["101 items", "a", "B", "b"]
+    # Too many items are invalid arguments, which leave no audit line.
+    assert [line["target"] for line in stand.audit()] == ["a", "B", "b"]
 
 
 async def test_exactly_100_items_are_one_call_one_prompt(tmp_path: Path) -> None:
