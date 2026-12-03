@@ -62,6 +62,9 @@ its group.
   share the config dir write to the same Access Server one after another (a file lock, freed
   when a process ends). A process that waits longer than 60 seconds writes nothing and says
   so. Before, only the calls inside one process took turns.
+- `block_user` says in its description that `deny` alone refuses both new VPN connections
+  and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
+  3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.
 - A call with more than 100 items leaves no line in the audit log, like every call whose
   arguments are invalid by themselves. Before, the tools of 0.2.0 wrote one line `failed`
   for it and the new tools none.

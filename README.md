@@ -377,7 +377,9 @@ turned down before any check and leaves no line. Saving a support report changes
 Secrets are not written to the log. The file is not rotated.
 
 **Blocking a user.** `block_user` sets `deny` and disconnects, because Access Server does not
-end a running session when a user is blocked. `update_user` with `deny=false` unblocks.
+end a running session when a user is blocked. `deny` alone also refuses the sign-in to the web
+interface (measured on 3.1.0 and 3.2.4), so `deny_web` stays as it is. `update_user` with
+`deny=false` unblocks.
 `block_group` does the same for a group: it sets `deny` on the group and disconnects the
 members it blocks; a member that sets `deny=false` itself stays allowed and connected, and
 the approval text names it. The group of the account as-mcp-server signs in with cannot be

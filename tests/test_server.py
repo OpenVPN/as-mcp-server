@@ -426,6 +426,25 @@ async def test_warm_restart_names_the_three_changes_that_wait_for_it(
     )
 
 
+async def test_block_user_says_that_deny_alone_also_refuses_the_web_sign_in(
+    tmp_path: Path,
+) -> None:
+    # Measured on 3.1.0 and 3.2.4: with deny=true and deny_web=false the sign-in the
+    # web interface uses answers 403 "DENY: User access denied".
+    mcp, _ = server_for(tmp_path, {}, write_tools=True)
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    description = tools["block_user"].description or ""
+    assert description.startswith(
+        "Block users from the VPN and the web interface: sets deny for each listed "
+        "user and disconnects the user's running VPN sessions. deny alone refuses "
+        "both new VPN connections and the sign-in to the web interface, at once; "
+        "deny_web is a separate setting and is left as it is. A running session is "
+        "not ended by deny alone, so this tool disconnects it and checks that none "
+        "is left. The user, the user's profiles and settings stay as they are."
+    )
+
+
 async def test_write_mode_swaps_the_opening_of_the_instructions_and_nothing_else(
     tmp_path: Path,
 ) -> None:

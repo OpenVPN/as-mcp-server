@@ -398,10 +398,12 @@ def register_session_tools(mcp: FastMCP, deps: WriteDeps) -> None:
         name="block_user",
         description=(
             "Block users from the VPN and the web interface: sets deny for each "
-            "listed user and disconnects the user's running VPN sessions. New "
-            "connections are refused at once; a running session is not ended by "
-            "deny alone, so this tool disconnects it and checks that none is "
-            "left. The user, the user's profiles and settings stay as they are. "
+            "listed user and disconnects the user's running VPN sessions. deny "
+            "alone refuses both new VPN connections and the sign-in to the web "
+            "interface, at once; deny_web is a separate setting and is left as "
+            "it is. A running session is not ended by deny alone, so this tool "
+            "disconnects it and checks that none is left. The user, the user's "
+            "profiles and settings stay as they are. "
             "To unblock, call update_user with deny=false. The account this "
             "server signs in with cannot be blocked. Each item of 'items': "
             "outcome, disconnected (number of sessions) and a note on download "

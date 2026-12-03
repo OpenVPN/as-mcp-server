@@ -5,8 +5,9 @@ here. A later release may add tools; it may not change these.
 
 `fixtures/contract_0_2_0_write.json` holds the thirteen write tools of 0.2.0 (commit
 f150c90, dumped with `dump` below). 0.3.0 changes only update_user (a new parameter),
-update_group (deny=true now points to block_group) and the description of warm_restart
-(what waits for a restart), and adds eight write tools.
+update_group (deny=true now points to block_group) and the descriptions of warm_restart
+(what waits for a restart) and block_user (deny alone also refuses the web sign-in), and
+adds eight write tools.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ CHANGED_WRITE_TOOLS: dict[str, list[str]] = {
     "update_user": ["remove_from_group"],
     "update_group": [],
     "warm_restart": [],
+    "block_user": [],
 }
 ADDED_WRITE_TOOLS = [
     "assign_access_ruleset",
