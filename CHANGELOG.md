@@ -80,6 +80,12 @@ its group.
   access-list change, and that a domain rule with `deny` does not block an address.
 - `requires-python` is `>=3.12,<3.15`: some dependencies have no Windows build for Python
   3.15, and an install there failed.
+- README, as tested for this release: OpenCode 1.x is set up by hand, because with OpenCode
+  1.19.6 `opencode mcp add` wrote a file that OpenCode refuses, and it does not show the
+  approval question; Claude Desktop 18.19841.1 stops waiting for a tool after about 140
+  seconds and a slow support report is then not saved; VS Code 1.149.0 shows the approval
+  question as Markdown, so a name can look different from the stored one (also in
+  SECURITY.md); uv may run the server on Python 3.15 although it is not supported.
 
 ## [0.2.0] - unreleased
 

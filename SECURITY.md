@@ -89,4 +89,5 @@ changed access list applies only after a warm restart, so the old list holds unt
 domain rule with `deny` acts on the name only and does not block the address; an Access Server version newer than the tested
 ones is allowed with a warning; the approval text is plain text, and an app that renders
 it as Markdown or HTML may show a crafted name differently from what was written (a name that holds invisible
-characters or is cut is marked as such).
+characters or is cut is marked as such). VS Code 1.149.0 renders it as Markdown: a name can
+appear in bold or as a link that can be clicked.

@@ -51,8 +51,9 @@ Every command names the Python version (`--python 3.13`); uv downloads that Pyth
 it is missing. Without the flag uv picks the newest Python it can find, and a release keeps
 the exact dependency versions it was tested with, some of which have no ready-made build for
 a Python that came out later: the install then needs a C and Rust compiler, or fails. Python
-3.12 works as well. The package does not install on Python 3.15 or later: some of its
-dependencies have no ready-made Windows build for it.
+3.12 works as well. Python 3.15 or later is not supported: the package declares
+`<3.15`, because some of its dependencies have no ready-made Windows build for it. Do not
+count on an error there: in one test on Ubuntu uv ran the server on Python 3.15.2 anyway.
 
 ### Agent setup
 
@@ -61,7 +62,7 @@ dependencies have no ready-made Windows build for it.
 | Claude Code | `claude mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` | `~/.claude.json` (add `--scope user` to use it in every project) |
 | Codex CLI | `codex mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` | `~/.codex/config.toml` |
 | Gemini CLI | `gemini mcp add -s user openvpn-as uvx -- --python 3.13 as-mcp-server` (the `--` comes after `uvx`) | `~/.gemini/settings.json` |
-| OpenCode | `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` | `opencode.json` in the folder where you ran the command (that folder only); `~/.config/opencode/opencode.json` (or `.jsonc`) for every folder |
+| OpenCode | `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` (OpenCode 2; for 1.x write the file by hand, see below) | `opencode.json` in the folder where you ran the command (that folder only); `~/.config/opencode/opencode.json` (or `.jsonc`) for every folder |
 | VS Code | `code --add-mcp '{"name":"openvpn-as","command":"uvx","args":["--python","3.13","as-mcp-server"]}'` | the user profile's `mcp.json` ("MCP: Open User Configuration"), or `.vscode/mcp.json` in a project |
 | Cursor | - | `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project |
 | Claude Desktop | - | macOS `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows `%APPDATA%\Claude\claude_desktop_config.json` (Settings, Developer, Edit Config) |
@@ -92,12 +93,13 @@ Codex CLI:
     command = "uvx"
     args = ["--python", "3.13", "as-mcp-server"]
 
-OpenCode 1.x (the command is one array, the server sits directly under `mcp`):
+OpenCode 1.x (the command is one array, the server sits directly under `mcp`, and the entry
+needs `enabled`):
 
     {
       "$schema": "https://opencode.ai/config.json",
       "mcp": {
-        "openvpn-as": { "type": "local", "command": ["uvx", "--python", "3.13", "as-mcp-server"] }
+        "openvpn-as": { "type": "local", "command": ["uvx", "--python", "3.13", "as-mcp-server"], "enabled": true }
       }
     }
 
@@ -111,8 +113,10 @@ OpenCode 2 (the server sits under `mcp.servers`):
       }
     }
 
-Both versions have the `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` command; 1.x writes
-the first form.
+Both versions have the `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-server` command. Use it
+with OpenCode 2 only: with OpenCode 1.19.6 it wrote `3.13` as a number and left out `enabled`,
+and OpenCode then refused its own file ("Expected string, got 3.13", "Missing key
+mcp.openvpn-as.enabled") and started no server. For 1.x write the entry by hand as above.
 OpenCode reads two files: `opencode.json` in a project folder, which applies only when
 OpenCode is started from that folder, and `~/.config/opencode/opencode.json`, which applies
 everywhere. With OpenCode 2.3.2 the command above wrote the project file. If the server is
@@ -260,12 +264,19 @@ attention`) and the warnings follow at once, before `Total:`. As tested for this
 - Claude Code 2.1.325 shows only the first three lines ("... (+N more lines)") and has no
   key to open the rest.
 - Codex 0.169.0 shows as many lines as fit the height of the terminal window.
-- Claude Desktop 5.11492.5 does not show the question at all, so it can write only with
-  `OPENVPN_AS_APPROVAL=auto`.
+- Claude Desktop 5.11492.5 and 18.19841.1 do not show the question at all, so they can
+  write only with `OPENVPN_AS_APPROVAL=auto`. The same holds for OpenCode 1.19.6; OpenCode
+  2.4.3 shows the question.
+- VS Code 1.149.0 shows the question as formatted text (Markdown), not as typed: a name
+  written as `**staff**` appears in bold without the asterisks, and a name written as a
+  Markdown link appears as a link you can click. A name in the question can so look different
+  from the real one. Claude Code, Codex and OpenCode show the question as typed.
 
-Claude Desktop also stops waiting for a tool after about 80 seconds. `create_support_report`
-can take longer (the server waits up to 5 minutes for the report): the chat then shows an
-error or no result, but the report is still saved. Look for the file in the output folder.
+Claude Desktop also stops waiting for a tool: version 5.11492.5 after about 80 seconds,
+version 18.19841.1 after about 140. `create_support_report` can take longer (the server waits
+up to 5 minutes for the report): the chat then shows an error or no result. With 5.11492.5 the
+report was still saved; with 18.19841.1 it was not. Look for the file in the output folder,
+and ask for the report again if it is not there.
 
 **Claude Desktop.** Claude Desktop does not show the approval question, so with it the server
 only reads, unless you set `OPENVPN_AS_APPROVAL=auto`. Some changes are not possible even
@@ -425,6 +436,9 @@ Known limits of this release:
 - Download links cannot be listed or revoked. Blocking the user later does not stop an unused
   link, though the downloaded profile cannot connect while the user is blocked.
 - Server settings cannot be changed.
+- The approval question is plain text. An app that shows it as formatted text (VS Code
+  1.149.0 does) can show a name with Markdown characters differently from what is stored;
+  see **What your app shows of the question**.
 - `modify_access_list` changes only the IPv4 entries of class `route` and `nat` in the list of
   what a user or group may reach, and only on the tested Access Server versions; other entries
   (class user, group, all, IPv6 lists, the list of who may reach the owner) stay as they are.
