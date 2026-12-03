@@ -56,8 +56,9 @@ MSG_AUTO_FRESH_GROUP = (
 # Measured on 3.2.4 and 3.1.0: removed, moved or added, such a user gets an address
 # from the pool it had until a warm restart; an access list of the group alone does not.
 WARN_ACCESS_LIST_POOL = (
-    "{name} has its own access list, so Access Server keeps giving {name} a VPN "
-    "address from the same address pool as now until a warm restart (warm_restart)."
+    "Note: Because `{name}` has a dedicated access list, OpenVPN Access Server will "
+    "continue assigning them a VPN IP address from their current address pool until "
+    "you perform a warm restart. To apply this change, run `warm_restart`."
 )
 WARN_RECONNECT = (
     "{name} is connected and keeps the old access until the session ends; "

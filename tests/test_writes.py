@@ -1143,9 +1143,12 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "`{group}`, sign in as an administrator outside that group, for example, "
         "through the OpenVPN Access Server Admin UI."
     )
+    # Wording of Iulian, 3 Dec 2026.
     assert texts.WARN_ACCESS_LIST_POOL == (
-        "{name} has its own access list, so Access Server keeps giving {name} a VPN "
-        "address from the same address pool as now until a warm restart (warm_restart)."
+        "Note: Because `{name}` has a dedicated access list, OpenVPN Access Server "
+        "will continue assigning them a VPN IP address from their current address "
+        "pool until you perform a warm restart. To apply this change, run "
+        "`warm_restart`."
     )
     # Wording of Iulian, 2 Dec 2026.
     assert texts.MSG_WRITE_BUSY == (
