@@ -30,6 +30,7 @@ from as_mcp_server.texts import (
     DEFAULT_REASON,
     MSG_NOT_DISCONNECTED,
     MSG_ONE_TARGET,
+    NOTE_NO_SESSION,
 )
 from as_mcp_server.tools import READ
 from as_mcp_server.versions import version_status
@@ -266,7 +267,8 @@ class _BlockUser:
                 await disconnect(client, user=item)
         except ToolError as exc:
             raise Partial(
-                ["deny set"], f"{exc} Call disconnect_vpn_sessions for this user."
+                ["deny set"],
+                f"{exc} Call disconnect_vpn_sessions for this user. {NOTE_NO_SESSION}",
             ) from exc
         return {"disconnected": len(sessions), "download_links": NOTE_DOWNLOAD_LINK}
 

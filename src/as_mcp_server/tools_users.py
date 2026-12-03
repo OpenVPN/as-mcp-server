@@ -60,6 +60,7 @@ from as_mcp_server.texts import (
     MSG_USE_BLOCK_GROUP,
     NOTE_GROUP_MOVE,
     NOTE_MFA_RESET,
+    NOTE_NO_SESSION,
     NOTE_PASSWORD_RESET,
     WARN_ACCESS_LIST_POOL,
     WARN_FRESH_GROUP,
@@ -991,7 +992,7 @@ class _DeleteUser:
             if not done:
                 raise
             if "user deleted" in done:
-                hint = " Call disconnect_vpn_sessions for this user."
+                hint = f" Call disconnect_vpn_sessions for this user. {NOTE_NO_SESSION}"
             elif isinstance(exc, RequestTimeoutError):
                 # Nobody saw the answer: the user may be gone and still connected.
                 hint = (
@@ -1275,7 +1276,8 @@ class _BlockGroup:
             left = [name for name in names if name not in self._disconnected]
             who = ", ".join(left) if left else f"the members of {item}"
             raise Partial(
-                self._done(), f"{exc} Call disconnect_vpn_sessions for: {who}."
+                self._done(),
+                f"{exc} Call disconnect_vpn_sessions for: {who}. {NOTE_NO_SESSION}",
             ) from exc
         return {"disconnected": list(self._disconnected)}
 

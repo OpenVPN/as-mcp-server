@@ -81,6 +81,11 @@ MSG_NOT_DISCONNECTED = (
     "{name} is blocked but is not disconnected by this change; use "
     "disconnect_vpn_sessions."
 )
+# After "Call disconnect_vpn_sessions ...": that tool refuses a user without a session.
+NOTE_NO_SESSION = (
+    "If it answers that a user has no active VPN session, that user is already "
+    "disconnected."
+)
 MSG_ONE_TARGET = "Give exactly one of {a} or {b}."
 # The AS team (AS-6617): the global subnet rules are configuration keys.
 NOTE_GLOBAL_IP = (

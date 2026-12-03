@@ -65,6 +65,9 @@ its group.
 - `block_user` says in its description that `deny` alone refuses both new VPN connections
   and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
   3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.
+- A partial result of `block_user`, `block_group` or `delete_user` that tells the agent to
+  call `disconnect_vpn_sessions` also says what the answer "no active VPN session" of that
+  tool means: the user is already disconnected.
 - A call with more than 100 items leaves no line in the audit log, like every call whose
   arguments are invalid by themselves. Before, the tools of 0.2.0 wrote one line `failed`
   for it and the new tools none.

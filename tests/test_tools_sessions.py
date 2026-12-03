@@ -30,6 +30,7 @@ from as_mcp_server.texts import (
     MSG_CHANGED,
     MSG_LOCKOUT,
     MSG_NOT_DISCONNECTED,
+    NOTE_NO_SESSION,
 )
 from as_mcp_server.tools_sessions import (
     MSG_EMPTY_REPORT,
@@ -330,9 +331,33 @@ async def test_a_disconnect_that_fails_after_deny_is_partial_and_says_what_to_ca
     (item,) = result["items"]
     assert item["outcome"] == "partial" and server.denied("alice")
     assert "daemon is busy" in item["detail"]
-    assert (
-        "Call disconnect_vpn_sessions for this user. (done: deny set)"
-        in (item["detail"])
+    assert item["detail"].endswith(
+        f"Call disconnect_vpn_sessions for this user. {NOTE_NO_SESSION} "
+        "(done: deny set)"
+    )
+
+
+async def test_sessions_that_cannot_be_read_after_deny_are_a_partial_result(
+    tmp_path: Path,
+) -> None:
+    # bob has no session. The tool cannot know that, so it names the tool to call
+    # and what its "no active VPN session" answer means.
+    server = FakeServer(tmp_path)
+
+    def busy_once_blocked(request: httpx.Request) -> httpx.Response:
+        if server.denied("bob"):
+            return httpx.Response(500, json={"reason": "status is busy"})
+        return server._status(request)
+
+    server.router.routes[STATUS] = [busy_once_blocked]
+    result = await server.call("block_user", {"usernames": ["bob"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "partial" and server.denied("bob")
+    assert "status is busy" in item["detail"]
+    assert NOTE_NO_SESSION in item["detail"]
+    assert NOTE_NO_SESSION == (
+        "If it answers that a user has no active VPN session, that user is already "
+        "disconnected."
     )
 
 

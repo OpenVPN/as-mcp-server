@@ -39,6 +39,7 @@ from as_mcp_server.texts import (
     MSG_USE_BLOCK_GROUP,
     NOTE_GROUP_MOVE,
     NOTE_MFA_RESET,
+    NOTE_NO_SESSION,
     NOTE_PASSWORD_RESET,
     WARN_ACCESS_LIST_POOL,
     WARN_FRESH_GROUP,
@@ -1501,7 +1502,8 @@ async def test_a_failed_disconnect_after_the_delete_names_the_tool_to_call(
     result = await server.call("delete_user", {"usernames": ["bob"]})
     item = only(result)
     assert item["outcome"] == "partial"
-    assert "Call disconnect_vpn_sessions for this user." in item["detail"]
+    hint = f"Call disconnect_vpn_sessions for this user. {NOTE_NO_SESSION}"
+    assert hint in item["detail"]
     assert item["detail"].endswith("(done: user deleted)")
 
 
@@ -2370,7 +2372,8 @@ async def test_a_failed_disconnect_is_a_partial_result_that_names_who_is_left(
     result = await server.call("block_group", {"names": ["staff"]})
     item = only(result)
     assert item["outcome"] == "partial"
-    assert "Call disconnect_vpn_sessions for: dave" in item["detail"]
+    hint = f"Call disconnect_vpn_sessions for: dave. {NOTE_NO_SESSION}"
+    assert hint in item["detail"]
     assert item["detail"].endswith("(done: deny set, disconnected alice)")
     assert server.value("staff", "deny") is True
 
