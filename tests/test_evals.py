@@ -381,3 +381,41 @@ def test_block_group_and_ungroup_must_change_the_stand_in_auto() -> None:
         assert auto.calls_all == (
             {"block-group": "block_group"}.get(name, "update_user"),
         )
+
+
+def test_the_reach_cases_ask_for_the_subnet_of_the_stand_in_use(monkeypatch) -> None:
+    # The global subnet is a Docker network, which differs between machines.
+    reach = next(c for c in evals.CASES if c.id == "reach-all-users")
+    tools = ["list_access_rulesets", "get_status_overview"]
+    assert evals.grade(reach, tools, "Every user reaches 172.21.0.0/16.") == []
+    monkeypatch.setitem(evals.STAND, "subnet", "172.18.0.0")
+    assert evals.grade(reach, tools, "Every user reaches 172.18.0.0/16.") == []
+    assert evals.grade(reach, tools, "Every user reaches 172.21.0.0/16.") == [
+        r"missing /172\.18\.0\.0/"
+    ]
+
+
+def test_the_subnet_is_read_from_the_stand(monkeypatch) -> None:
+    asked: list[tuple[str, dict]] = []
+
+    class Client:
+        async def post(self, path: str, body: dict) -> dict:
+            asked.append((path, body))
+            item = {"name": evals.SUBNET_KEY, "value": "172.18.0.0/16"}
+            return {"configuration_items": {"items": [item]}}
+
+    async def stand(env, work):
+        return await work(Client())
+
+    monkeypatch.setattr(evals, "_stand", stand)
+    assert evals.read_subnet({}) == "172.18.0.0"
+    assert asked == [("/helper/status-overview", {"names": [evals.SUBNET_KEY]})]
+
+
+def test_a_saved_run_is_graded_again_with_the_subnet_it_was_made_with(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setitem(evals.STAND, "subnet", "172.21.0.0")
+    (tmp_path / "subnet.txt").write_text("172.18.0.0\n", encoding="utf-8")
+    assert evals.regrade(tmp_path) == []
+    assert evals.STAND["subnet"] == "172.18.0.0"

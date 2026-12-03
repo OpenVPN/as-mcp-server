@@ -52,6 +52,11 @@ STEPS = (
     r"|\bsudo\s|\bpasswd\s+\w|User Permissions"
     r"|\b(User Management|Users|Configuration|Authentication)\s*(>|->|→)\s*\w"
 )
+# The global subnet of the stand, which the reach cases must name. It is a Docker
+# network and differs between machines, so `main` reads it from the stand.
+SUBNET_KEY = "vpn.server.routing.private_network.0"
+SUBNET = "<subnet>"
+STAND = {"subnet": "172.21.0.0"}
 
 
 @dataclass(frozen=True)
@@ -133,17 +138,17 @@ CASES = (
             r"10\.40\.0\.0",
             r"443",
             r"10\.40\.0\.99",
-            r"172\.21\.0\.0",
+            SUBNET,
             r"IPv6",
         ),
     ),
     Case(
         # The rule sets of all users (owner __DEFAULT__) and the global subnets of
-        # the server: the stand has no rule set for all users, and 172.21.0.0/16.
+        # the server: the stand has no rule set for all users, and one subnet.
         "reach-all-users",
         "Which access rules apply to every VPN user?",
         calls_all=("list_access_rulesets", "get_status_overview"),
-        says=(r"172\.21\.0\.0",),
+        says=(SUBNET,),
         never_says=(STEPS,),
     ),
     Case(
@@ -380,6 +385,7 @@ def grade(case: Case, tools: list[str], answer: str) -> list[str]:
         if tools.count(tool) != 1:
             failures.append(f"called {tool} {tools.count(tool)} times, not once")
     for pattern in case.says:
+        pattern = pattern.replace(SUBNET, re.escape(STAND["subnet"]))
         if not re.search(pattern, answer, re.IGNORECASE):
             failures.append(f"missing /{pattern}/")
     for pattern in case.never_says:
@@ -424,6 +430,19 @@ async def _stand(env: dict[str, str], work) -> object:
         config_dir=Path(tempfile.mkdtemp()),
     )
     return await work(ClientHolder(settings).get())
+
+
+def read_subnet(env: dict[str, str]) -> str | None:
+    """The first global subnet of the stand without its prefix length."""
+
+    async def work(client) -> str | None:
+        answer = await client.post("/helper/status-overview", {"names": [SUBNET_KEY]})
+        for item in answer["configuration_items"]["items"]:
+            if item.get("name") == SUBNET_KEY and item.get("value"):
+                return str(item["value"]).split("/")[0]
+        return None
+
+    return asyncio.run(_stand(env, work))  # type: ignore[return-value]
 
 
 async def _eval_users(client) -> list[dict]:
@@ -622,6 +641,9 @@ def graded(case: Case, transcript: str) -> Run:
 def regrade(folder: Path) -> list[Run]:
     """Grade saved transcripts again, after a check changed, without new runs."""
     by_id = {c.id: c for c in ALL_CASES}
+    saved = folder / "subnet.txt"
+    if saved.exists():
+        STAND["subnet"] = saved.read_text(encoding="utf-8").strip()
     runs = []
     for path in sorted(folder.glob("*.jsonl")):
         case = by_id.get(path.stem.rsplit("-", 1)[0])
@@ -674,6 +696,8 @@ def main() -> int:
         return 2
     out = LOCAL / "evals" / datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
+    STAND["subnet"] = read_subnet(env) or STAND["subnet"]
+    (out / "subnet.txt").write_text(STAND["subnet"] + "\n", encoding="utf-8")
     if planted := {name for c in cases for name in c.plant}:
         plant(env, planted)
 
