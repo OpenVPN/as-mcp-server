@@ -12,6 +12,8 @@ from typing import Any
 
 import httpx
 import pytest
+from fastmcp import Client
+from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 
 from as_mcp_server import approval
@@ -20,6 +22,7 @@ from as_mcp_server.settings import Settings
 from as_mcp_server.texts import (
     AUTO_ACCESS,
     MSG_AUTO_LIMIT,
+    MSG_CHANGED,
     MSG_LAST_OWNER,
     MSG_NO_ELICITATION_NEEDS_PERSON,
     MSG_NO_SUCH_RULESET,
@@ -770,7 +773,9 @@ async def test_taking_away_one_of_two_owners_is_allowed(tmp_path: Path) -> None:
     )
     (item,) = result["items"]
     assert item["outcome"] == "done", item
-    assert item["after"] == {"position": None, "other_rule_sets": []}
+    kept = {"other_rule_sets": [], "owners_that_keep_it": ["staff (group)"]}
+    assert item["before"] == {"position": 200, **kept}
+    assert item["after"] == {"position": None, **kept}
     assert server.sent(ASSIGN) == [{"delete": {"alice": {"ruleset_ids": [1]}}}]
     lines = seen[0].splitlines()
     assert lines[1] == (
@@ -779,6 +784,43 @@ async def test_taking_away_one_of_two_owners_is_allowed(tmp_path: Path) -> None:
     assert "    position: 200 -> (not set)" in lines
     assert "    also: owners that keep it: staff (group) at position 100" in lines
     assert [row["owner"] for row in server.owners] == ["staff"]
+
+
+async def approved_after(
+    server: RuleSetServer, tool: str, args: dict[str, Any], change: Any
+) -> Any:
+    """Call `tool`; the admin says yes, but `change` happens on the server while the
+    question is open."""
+
+    async def handler(message, response_type, params, context):
+        change()
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    async with Client(server.mcp, mode="legacy", elicitation_handler=handler) as client:
+        return (await client.call_tool(tool, args)).structured_content
+
+
+async def test_the_other_owner_lost_while_the_question_is_open_refuses_the_unassign(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    with_owners(server, ("alice", "user_connect", 200))
+
+    def someone_takes_it_from_staff() -> None:
+        server.owners[:] = [row for row in server.owners if row["owner"] != "staff"]
+
+    with pytest.raises(ToolError) as refused:
+        await approved_after(
+            server,
+            "assign_access_ruleset",
+            {"ruleset_id": 1, "owners": ["alice"], "unassign": True},
+            someone_takes_it_from_staff,
+        )
+    assert str(refused.value) == MSG_CHANGED
+    assert server.writes() == []
+    assert [row["owner"] for row in server.owners] == ["alice"]
+    assert [line["outcome"] for line in server.audit()] == ["refused_changed"]
 
 
 async def test_all_users_is_unassigned_as_the_default_record(tmp_path: Path) -> None:

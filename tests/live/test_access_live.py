@@ -7,12 +7,15 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from fastmcp import Client
+from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 
 from as_mcp_server.client import ClientHolder
 from as_mcp_server.texts import (
     AUTO_ACCESS,
     MSG_AUTO_LIMIT,
+    MSG_CHANGED,
     MSG_DUPLICATE_ENTRY,
     MSG_LAST_OWNER,
     MSG_NO_SUCH_RULESET,
@@ -333,6 +336,9 @@ async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noq
         )
         assert taken["items"][0]["outcome"] == "done", taken
         assert taken["items"][0]["after"]["position"] is None
+        assert taken["items"][0]["after"]["owners_that_keep_it"] == sorted(
+            [f"{scratch.user} (user)", f"{scratch.group} (group)"]
+        )
         with pytest.raises(ToolError) as error:
             await scratch.call(
                 "assign_access_ruleset",
@@ -353,6 +359,32 @@ async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noq
         assert sorted(
             (row["owner"], row["position"]) for row in rows if row["id"] == ruleset
         ) == sorted([(scratch.user, 50), (scratch.group, 100)])
+
+        # The other owner goes while the question is open: nothing is written.
+        of_group = {scratch.group: {"ruleset_ids": [ruleset]}}
+
+        async def yes_after_the_group_lost_it(message, response_type, params, context):
+            await api.post("/access/user-rulesets/modify", {"delete": of_group})
+            fields = params.requested_schema.get("properties", {})
+            return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+        async with Client(
+            scratch.live.mcp,
+            mode="legacy",
+            elicitation_handler=yes_after_the_group_lost_it,
+        ) as client:
+            with pytest.raises(ToolError) as error:
+                await client.call_tool(
+                    "assign_access_ruleset",
+                    {"ruleset_id": ruleset, "owners": [scratch.user], "unassign": True},
+                )
+        assert str(error.value) == MSG_CHANGED
+        rows = (await scratch.call("list_access_rulesets"))["rulesets"]
+        assert [row["owner"] for row in rows if row["id"] == ruleset] == [scratch.user]
+        await api.post(
+            "/access/user-rulesets/modify",
+            {"add": {scratch.group: [{"ruleset_id": ruleset, "position": 100}]}},
+        )
 
         # A rule set without an owner can be given one.
         lost = (

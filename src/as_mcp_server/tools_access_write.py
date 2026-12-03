@@ -765,7 +765,19 @@ class _AssignAccessRuleset:
         self._labels[item.sent] = label
         mine = _rows(await client.post("/access/rulesets/list", {"owner": item.sent}))
         self._others[item.sent] = [r for r in mine if r.get("id") != self.ruleset_id]
-        return _holding(self.ruleset_id, mine)
+        state = _holding(self.ruleset_id, mine)
+        if self.unassign:
+            # Compared again before the write: with one of them gone meanwhile,
+            # this owner could be the last one.
+            state["owners_that_keep_it"] = self._kept()
+        return state
+
+    def _kept(self) -> list[str]:
+        return sorted(
+            _owner_label(row.get("owner"), row.get("owner_type"))
+            for row in self._rows
+            if row.get("owner") not in self.taken
+        )
 
     def plan(self, item: _Owner, before: dict[str, Any], own: Own) -> Plan:
         owner = clean(_owner_name(item.sent))
@@ -855,6 +867,10 @@ class _AssignAccessRuleset:
                 else f"Access Server shows {owner} with rule set {self.ruleset_id} "
                 f"at position {found}",
             )
+        if self.unassign:
+            listed = _rows(await client.post("/access/rulesets/list", {}))
+            self._rows = [row for row in listed if row.get("id") == self.ruleset_id]
+            state["owners_that_keep_it"] = self._kept()
         return state
 
 
