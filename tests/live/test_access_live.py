@@ -286,6 +286,19 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
     assert await scratch.call("list_access_rules", {"ruleset_ids": [1]}) == staff_rules
 
 
+async def approved_after(mcp, tool: str, args: dict, change):
+    """Call `tool`; the admin says yes, but `change` happens on the server while
+    the question is open."""
+
+    async def handler(message, response_type, params, context):
+        await change()
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    async with Client(mcp, mode="legacy", elicitation_handler=handler) as client:
+        return (await client.call_tool(tool, args)).structured_content
+
+
 async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noqa: F811
     api = ClientHolder(scratch.live.settings).get()
     before = await scratch.call("list_access_rulesets")
@@ -363,21 +376,16 @@ async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noq
         # The other owner goes while the question is open: nothing is written.
         of_group = {scratch.group: {"ruleset_ids": [ruleset]}}
 
-        async def yes_after_the_group_lost_it(message, response_type, params, context):
+        async def the_group_loses_it() -> None:
             await api.post("/access/user-rulesets/modify", {"delete": of_group})
-            fields = params.requested_schema.get("properties", {})
-            return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
 
-        async with Client(
-            scratch.live.mcp,
-            mode="legacy",
-            elicitation_handler=yes_after_the_group_lost_it,
-        ) as client:
-            with pytest.raises(ToolError) as error:
-                await client.call_tool(
-                    "assign_access_ruleset",
-                    {"ruleset_id": ruleset, "owners": [scratch.user], "unassign": True},
-                )
+        with pytest.raises(ToolError) as error:
+            await approved_after(
+                scratch.live.mcp,
+                "assign_access_ruleset",
+                {"ruleset_id": ruleset, "owners": [scratch.user], "unassign": True},
+                the_group_loses_it,
+            )
         assert str(error.value) == MSG_CHANGED
         rows = (await scratch.call("list_access_rulesets"))["rulesets"]
         assert [row["owner"] for row in rows if row["id"] == ruleset] == [scratch.user]
@@ -385,6 +393,33 @@ async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noq
             "/access/user-rulesets/modify",
             {"add": {scratch.group: [{"ruleset_id": ruleset, "position": 100}]}},
         )
+
+        # A comment written while the question is open is not overwritten.
+        added = await scratch.call(
+            "modify_access_rules",
+            {"ruleset_id": ruleset, "add": [{"domain": NAME_T1, "action": "nat"}]},
+        )
+        (rule_id,) = added["items"][0]["added"]
+
+        async def rules() -> list[dict]:
+            listed = await api.post("/access/rules/list", {"ruleset_ids": [ruleset]})
+            return listed["rules"]
+
+        async def someone_writes_a_comment() -> None:
+            (rule,) = await rules()
+            changed = {**rule, "comment": "from another admin"}
+            await api.post("/access/rules/modify", {"add": [changed]})
+
+        with pytest.raises(ToolError) as error:
+            await approved_after(
+                scratch.live.mcp,
+                "modify_access_rules",
+                {"ruleset_id": ruleset, "update": [{"id": rule_id, "action": "deny"}]},
+                someone_writes_a_comment,
+            )
+        assert str(error.value) == MSG_CHANGED
+        (rule,) = await rules()
+        assert (rule["action"], rule["comment"]) == ("nat", "from another admin")
 
         # A rule set without an owner can be given one.
         lost = (

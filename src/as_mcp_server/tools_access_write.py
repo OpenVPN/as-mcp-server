@@ -922,7 +922,7 @@ class _ModifyAccessRules:
             (row.get("name") for row in listed if row.get("id") == item.ruleset_id),
             None,
         )
-        return {"rules": _rule_labels(self._rules)}
+        return {"rules": _rule_states(self._rules)}
 
     def plan(self, item: _RuleChange, before: dict[str, Any], own: Own) -> Plan:
         if not (item.add or item.update or item.delete):
@@ -1046,7 +1046,7 @@ class _ModifyAccessRules:
                 "Access Server shows other rules: "
                 + ("; ".join(_rule_labels(rules)) or "none"),
             )
-        return {"rules": _rule_labels(rules)}
+        return {"rules": _rule_states(rules)}
 
 
 def _value(value: Any) -> Any:
@@ -1148,7 +1148,7 @@ def _rule_place(rule: dict[str, Any]) -> str:
     return f"position {rule.get('position')}, {where}"
 
 
-def _rule_labels(rules: list[dict[str, Any]]) -> list[str]:
+def _in_order(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     def order(rule: dict[str, Any]) -> tuple[int, int]:
         position, rule_id = rule.get("position"), rule.get("id")
         return (
@@ -1156,7 +1156,22 @@ def _rule_labels(rules: list[dict[str, Any]]) -> list[str]:
             rule_id if isinstance(rule_id, int) else 0,
         )
 
-    return [_rule_label(rule) for rule in sorted(rules, key=order)]
+    return sorted(rules, key=order)
+
+
+def _rule_labels(rules: list[dict[str, Any]]) -> list[str]:
+    return [_rule_label(rule) for rule in _in_order(rules)]
+
+
+def _rule_states(rules: list[dict[str, Any]]) -> list[str]:
+    """The rules as a result shows them and as they are compared before the write:
+    with the comment, because a changed rule is written back with its comment."""
+    return [
+        f"{_rule_label(rule)}, comment: {rule['comment']}"
+        if rule.get("comment")
+        else _rule_label(rule)
+        for rule in _in_order(rules)
+    ]
 
 
 def _comparable(rule: dict[str, Any]) -> str:

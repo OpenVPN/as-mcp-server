@@ -934,8 +934,13 @@ async def test_a_new_rule_goes_after_the_last_one_in_one_request(
     assert item["added"] == [3]
     assert server.sent(MODIFY) == [{"add": [new_rule()]}]
     new = f"nat {T1} and its subdomains (position 300, rule 3)"
-    assert item["before"] == {"rules": [INTRANET, BLOCKED]}
-    assert item["after"] == {"rules": [INTRANET, BLOCKED, new]}
+    # The state has the comments: a changed rule is written back with its comment.
+    old = [
+        f"{INTRANET}, comment: internal web via VPN",
+        f"{BLOCKED}, comment: blocked site",
+    ]
+    assert item["before"] == {"rules": old}
+    assert item["after"] == {"rules": [*old, new]}
     lines = seen[0].splitlines()
     assert lines[1] == "Action: Change rules of rule set (1 item): Staff web (id 1)"
     assert "    rules: 2 -> 3" in lines
@@ -1183,8 +1188,29 @@ async def test_update_and_delete_go_in_one_request(tmp_path: Path) -> None:
     assert "    rules: 2 -> 2" in lines
     assert item["after"]["rules"] == [
         f"nat {T1} and its subdomains (position 50, rule 3)",
-        "deny intranet.example.com and its subdomains (position 100, rule 1)",
+        "deny intranet.example.com and its subdomains (position 100, rule 1), "
+        "comment: internal web via VPN",
     ]
+
+
+async def test_a_comment_changed_while_the_question_is_open_refuses_the_update(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+
+    def someone_edits_the_comment() -> None:
+        server.rules[1][0]["comment"] = "changed by another admin"
+
+    with pytest.raises(ToolError) as refused:
+        await approved_after(
+            server,
+            "modify_access_rules",
+            {"ruleset_id": 1, "update": [{"id": 1, "action": "deny"}]},
+            someone_edits_the_comment,
+        )
+    assert str(refused.value) == MSG_CHANGED
+    assert server.sent(MODIFY) == []
+    assert server.rules[1][0]["comment"] == "changed by another admin"
 
 
 async def test_update_keeps_what_is_not_given(tmp_path: Path) -> None:
