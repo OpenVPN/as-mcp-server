@@ -106,6 +106,11 @@ and sessions. It is off by default, and every change is shown for approval first
   is not an existing user is refused (Access Server itself would issue a profile to a group
   name or an unknown name). Download links are limited to 7 days and 5 uses (`autologin`: 24
   hours and 5 uses).
+- Files in the output folder: the part of a file name that comes from a user name keeps
+  letters, digits, `.`, `_` and `-`, and is cut at 160 bytes, so a long name in a non-Latin
+  script still gives a file name the file system accepts. A relative
+  `OPENVPN_AS_OUTPUT_DIR` is made a full path from the working directory of the server
+  process, and the tools return full paths.
 - Sessions: `block_user` sets `deny` and then disconnects the user's running sessions,
   because Access Server does not end a running session when a user is blocked; it reports a
   session that is still connected. `disconnect_vpn_sessions` takes usernames or single
