@@ -406,6 +406,26 @@ async def test_the_login_tool_states_the_renewal_limit_as_a_default(
     assert "Never pass a password" in description
 
 
+async def test_warm_restart_names_the_three_changes_that_wait_for_it(
+    tmp_path: Path,
+) -> None:
+    mcp, _ = server_for(tmp_path, {}, write_tools=True)
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    description = tools["warm_restart"].description or ""
+    assert description.startswith(
+        "Warm restart of Access Server, so that changes that wait for a restart take "
+        "effect: a group created since the last restart starts to accept the VPN "
+        "connections of its members, an access list changed since then starts to "
+        "apply, and a user with an access list of its own whose group was changed "
+        "stops getting a VPN address from the pool it had. Domain rules do not wait "
+        "for a restart. A user moved to another group needs it only for that address "
+        "pool: the user gets the other values of that group at the next connection, "
+        "and a restart does not move a running session to the new group. Call it "
+        "only when the user asks for a restart"
+    )
+
+
 async def test_write_mode_swaps_the_opening_of_the_instructions_and_nothing_else(
     tmp_path: Path,
 ) -> None:
@@ -445,7 +465,9 @@ async def test_write_mode_swaps_the_opening_of_the_instructions_and_nothing_else
         "asks for approval in every mode.",
         "A user moved to another group or out of its group gets the new values at "
         "the next VPN connection, not",
-        "in a running session; domain rules also apply from the next connection.",
+        "in a running session; a user with its own access list gets the new address "
+        "pool only after",
+        "warm_restart. Domain rules also apply from the next connection.",
         "A domain rule acts on names looked up through the VPN's DNS; a deny rule "
         "does not block the address,",
         "an access list does.",

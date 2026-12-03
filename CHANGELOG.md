@@ -54,6 +54,10 @@ its group.
 - `update_user` warns when a user with an access list of its own changes group (moved, taken
   out, put into one): Access Server keeps giving the user an address from the pool it had
   until a warm restart, also at new connections (measured on 3.1.0 and 3.2.4).
+- `warm_restart`, the server instructions and the README name the three changes that wait
+  for a warm restart: a new group, a changed access list, and the address pool of a user
+  with an access list of its own whose group changed. Domain rules do not wait for one.
+  Before, `warm_restart` said "access rules" and that a moved user never needs a restart.
 - Writes take turns across processes: the as-mcp-server processes of one computer that
   share the config dir write to the same Access Server one after another (a file lock, freed
   when a process ends). A process that waits longer than 60 seconds writes nothing and says

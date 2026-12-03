@@ -295,9 +295,10 @@ would lose MFA, a block or its authentication method with the group; then it is 
 Blocking a group is done without a question, like blocking a user; taking a user out of its
 group follows the same limits as a move to another group.
 
-**Restart.** No tool restarts Access Server by itself. Two changes need a warm restart: a
+**Restart.** No tool restarts Access Server by itself. Three changes need a warm restart: a
 changed access list (until the restart the old list applies; `modify_access_list` says so),
-and a new group. Until the restart Access Server refuses the VPN connections of its members
+a change of group for a user that has an access list of its own (for the VPN address only,
+see below), and a new group. Until the restart Access Server refuses the VPN connections of its members
 ("User authentication failed"). `create_group` says so, and a user put into such a group gets
 the line "group ... was created after the last restart: ... cannot connect until a warm
 restart". The server remembers the groups it created in `<config dir>/fresh_groups.json`, so
