@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -540,24 +541,34 @@ async def test_write_mode_adds_exactly_the_write_tools_built_so_far(
     assert names >= EXPECTED_TOOLS
 
 
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("login", {"totp_code": "734562", "password": "made-up-pass-9"}),
+        (
+            "update_user",
+            {"usernames": ["734562"], "new_password": "made-up-pass-9"},
+        ),
+    ],
+)
 async def test_a_turned_down_approval_answer_leaves_no_argument_in_the_audit_log(
-    tmp_path: Path,
+    tmp_path: Path, tool: str, arguments: dict[str, Any]
 ) -> None:
     # Security review MCP-01: this line held the arguments as the client sent them,
-    # so a login call left its code in audit.jsonl.
+    # so a login call left its code in audit.jsonl, and any other tool left every
+    # argument the client made up.
     mcp, _ = server_for(tmp_path, {}, write_tools=True)
-    arguments = {"totp_code": "734562", "password": "made-up-pass-9"}
     async with Client(mcp, mode="2026-07-28") as client:
         with pytest.raises(MCPError):
             await client.session.call_tool(
-                "login",
+                tool,
                 arguments,
                 request_state="never-issued",
                 allow_input_required=True,
             )
     text = (tmp_path / "audit.jsonl").read_text("utf-8")
     (line,) = [json.loads(row) for row in text.splitlines()]
-    assert line["tool"] == "login" and line["outcome"] == "refused_no_approval"
+    assert line["tool"] == tool and line["outcome"] == "refused_no_approval"
     assert line["target"] == ""
     kept = {key: value for key, value in line.items() if key not in ("ts", "change_id")}
     assert "734562" not in json.dumps(kept) and "made-up-pass-9" not in json.dumps(kept)
