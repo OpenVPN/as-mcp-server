@@ -574,6 +574,6 @@ async def test_an_approval_answered_after_ten_minutes_changes_nothing(
     assert refused.value.error.message == MSG_LATE_ANSWER.format(tool="block_user")
     line = live.audit()[-1]
     assert line["tool"] == "block_user" and line["outcome"] == "refused_no_approval"
-    assert SCRATCH in line["target"] and line["server_url"] == live.settings.url
+    assert line["target"] == "" and line["server_url"] == live.settings.url
     (user,) = (await live.call("list_users", {"usernames": [SCRATCH]}))["profiles"]
     assert user["deny"]["value"] is False

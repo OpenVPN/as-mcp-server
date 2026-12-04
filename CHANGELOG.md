@@ -62,6 +62,10 @@ its group.
   share the config dir write to the same Access Server one after another (a file lock, freed
   when a process ends). A process that waits longer than 60 seconds writes nothing and says
   so. Before, only the calls inside one process took turns.
+- The audit line of an approval answer that came too late, or belongs to no question, names
+  the tool and holds no arguments. Before, it held the arguments as the client sent them, so
+  a `login` call with a code left the code in `audit.jsonl`. Such a call for a tool the
+  server does not have gets the protocol error as it is and leaves no line.
 - `block_user` says in its description that `deny` alone refuses both new VPN connections
   and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
   3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.

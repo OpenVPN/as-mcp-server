@@ -1208,8 +1208,26 @@ async def test_a_late_answer_is_refused_in_plain_words_and_audited(
     assert stand.op.applied == []
     (line,) = stand.audit()
     assert line["outcome"] == "refused_no_approval" and line["error"] == message
-    assert line["tool"] == "fake_change" and '"a"' in line["target"]
+    assert line["tool"] == "fake_change" and line["target"] == ""
     assert line["admin_user"] == "openvpn"
+
+
+async def test_a_turned_down_answer_for_an_unknown_tool_leaves_no_audit_line(
+    tmp_path: Path,
+) -> None:
+    stand = Stand(tmp_path)
+    stand.mcp.add_middleware(LateAnswer(stand.deps))
+    async with Client(stand.mcp, mode="2026-07-28") as client:
+        with pytest.raises(MCPError) as refused:
+            await client.session.call_tool(
+                "no_such_tool made-up-pass-9",
+                {},
+                request_state="never-issued",
+                allow_input_required=True,
+            )
+    assert refused.value.error.data == {"reason": "invalid_request_state"}
+    assert "made-up-pass-9" not in refused.value.error.message
+    assert stand.audit() == []
 
 
 async def test_another_protocol_error_is_passed_on_unchanged(tmp_path: Path) -> None:

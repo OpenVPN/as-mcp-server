@@ -431,17 +431,20 @@ class LateAnswer(Middleware):
             ):
                 raise
             params = context.message if isinstance(context.message, dict) else {}
-            tool = clean(str(params.get("name", "")))
+            name = str(params.get("name", ""))
+            if await context.fastmcp_context.fastmcp.get_tool(name) is None:
+                raise
+            tool = clean(name)
             message = MSG_LATE_ANSWER.format(tool=tool)
-            self._audit(tool, params.get("arguments"), message)
+            self._audit(tool, message)
             raise MCPError(code=exc.error.code, message=message, data=data) from exc
 
-    def _audit(self, tool: str, arguments: Any, message: str) -> None:
+    def _audit(self, tool: str, message: str) -> None:
         try:
             config = self.deps.holder.get().config
             self.deps.audit.append(
                 tool=tool,
-                target=canonical(arguments or {}),
+                target="",
                 outcome="refused_no_approval",
                 approval="prompt",
                 server_url=config.url,
