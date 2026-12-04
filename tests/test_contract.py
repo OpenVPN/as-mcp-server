@@ -30,6 +30,7 @@ CHANGED_WRITE_TOOLS: dict[str, list[str]] = {
     "update_group": [],
     "warm_restart": [],
     "block_user": [],
+    "create_support_report": [],
 }
 ADDED_WRITE_TOOLS = [
     "assign_access_ruleset",

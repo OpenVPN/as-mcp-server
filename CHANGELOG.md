@@ -125,6 +125,13 @@ its group.
 - Two servers that save their first file to the same new output folder at the same moment
   no longer fail with `Cannot write to the output folder ...: File exists` or `it is not a
   directory`. Nothing was created on Access Server in that case, and a second try worked.
+- `create_support_report` no longer saves a private key that Access Server leaves in the
+  report. Access Server prints `acme.internal.private_key` and
+  `acme.internal.cert_private_key` (a server with a Let's Encrypt certificate) in clear,
+  while it replaces other secrets with `[redacted]`. Now the value of a setting whose name
+  says private key, and every PEM block of a private key, is replaced with
+  `[redacted by as-mcp-server]` before the file is written. The description of the tool
+  says so.
 
 ## [0.2.0] - unreleased
 

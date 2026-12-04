@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Any
@@ -62,6 +63,13 @@ NOTE_DOWNLOAD_LINK = (
 )
 MSG_STILL_CONNECTED = "a session is still connected; call disconnect_vpn_sessions"
 MSG_EMPTY_REPORT = "Access Server returned an empty support report. No file was saved."
+CUT_KEY = "[redacted by as-mcp-server]"
+_KEY_BLOCK = re.compile(r"-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----.*?-----END \1-----")
+_KEY_BEGIN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+_KEY_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY-----")
+_KEY_NAME = re.compile(r"private_key|priv_key", re.IGNORECASE)
+_SETTING = re.compile(r"(?P<name>[\w.\-]+)(?P<colon>[ \t]*:[ \t]?)(?P<value>.*)")
+_SECTION = re.compile(r"[-=]{10,} .+ [-=]{10,}")
 
 
 class Session(BaseModel):
@@ -395,6 +403,40 @@ def _targets(
     return [_Target(session=session) for session in sessions]
 
 
+def _without_private_keys(report: str) -> str:
+    """The report without the private keys Access Server leaves in it: the value of
+    a setting whose name says private key, and every PEM block of a private key. A
+    block without its END line is cut up to the next section."""
+    kept: list[str] = []
+    inside = False
+    for line in report.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        ending = line[len(body) :]
+        if inside:
+            end = _KEY_END.search(body)
+            if end is None and _SECTION.fullmatch(body) is None:
+                continue
+            inside = False
+            if end is not None:
+                body = body[end.end() :]
+                if not body.strip():
+                    continue
+        body = _KEY_BLOCK.sub(CUT_KEY, body)
+        begin = _KEY_BEGIN.search(body)
+        if begin is not None:
+            inside = True
+            body = body[: begin.start()] + CUT_KEY
+        setting = _SETTING.fullmatch(body)
+        if (
+            setting is not None
+            and _KEY_NAME.search(setting["name"])
+            and setting["value"] not in ("", "[redacted]")
+        ):
+            body = setting["name"] + setting["colon"] + CUT_KEY
+        kept.append(body + ending)
+    return "".join(kept)
+
+
 def register_session_tools(mcp: FastMCP, deps: WriteDeps) -> None:
     @mcp.tool(
         name="block_user",
@@ -501,13 +543,14 @@ def register_session_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "support or for your own troubleshooting. The report is plain text: "
             "version and platform, service status, configuration keys, license "
             "usage, cluster state, network interfaces, routes and firewall rules. "
-            "Access Server replaces passwords and keys with [redacted], but the "
-            "report still holds sensitive settings, so its text is not returned: "
-            "the result has only path, size_bytes and a reminder. Do not read the "
-            "file back into the conversation unless the user asks for it. Nothing "
-            "on the server is changed and no approval is asked. The server runs "
-            "diagnostic programs to build it, so allow up to 5 minutes; do not "
-            "call it in a loop."
+            "Access Server replaces passwords and keys with [redacted]; a private "
+            "key it leaves in is replaced with [redacted by as-mcp-server] before "
+            "the file is saved. The report still holds sensitive settings, so its "
+            "text is not returned: the result has only path, size_bytes and a "
+            "reminder. Do not read the file back into the conversation unless the "
+            "user asks for it. Nothing on the server is changed and no approval is "
+            "asked. The server runs diagnostic programs to build it, so allow up to "
+            "5 minutes; do not call it in a loop."
         ),
         annotations=READ,
         tags={"write"},
@@ -544,7 +587,11 @@ def register_session_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             if not text.strip():
                 raise ToolError(MSG_EMPTY_REPORT)
             path = write_secret_file(
-                directory, "support-report", "access-server", "txt", text
+                directory,
+                "support-report",
+                "access-server",
+                "txt",
+                _without_private_keys(text),
             )
         except ToolError as exc:
             audit("failed", error=str(exc))

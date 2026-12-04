@@ -902,6 +902,92 @@ async def test_the_support_report_goes_to_a_file_and_not_into_the_result(
     assert asked == {LOGIN, ("GET", "/api/server/info"), REPORT}
 
 
+CUT = "[redacted by as-mcp-server]"
+SECTION = "-" * 53 + " ConfigQuery " + "-" * 54 + "\n"
+KEY_BODY = "QVNNQ1BURVNUS0VZTElORTAx\nQVNNQ1BURVNUS0VZTElORTAy\n"
+EC_KEY = f"-----BEGIN EC PRIVATE KEY-----\n{KEY_BODY}-----END EC PRIVATE KEY-----\n"
+PORT = "admin_ui.https.port                     : 943\n"
+# How 3.2.4 and 3.1.0 print the two settings (measured with planted values).
+AS_PRINTED = (
+    SECTION
+    + f"acme.internal.cert_private_key          : {EC_KEY}\n"
+    + f"acme.internal.private_key               : {EC_KEY}\n"
+    + PORT
+)
+AS_PRINTED_CUT = (
+    SECTION
+    + f"acme.internal.cert_private_key          : {CUT}\n\n"
+    + f"acme.internal.private_key               : {CUT}\n\n"
+    + PORT
+)
+CERTIFICATE = "-----BEGIN CERTIFICATE-----\nTUFSS0VS\n-----END CERTIFICATE-----\n"
+PUBLIC = "-----BEGIN PUBLIC KEY-----\nTUFSS0VS\n-----END PUBLIC KEY-----\n"
+REPORTS = {
+    "as Access Server prints the two acme settings": (AS_PRINTED, AS_PRINTED_CUT),
+    "a key on one line": (
+        'acme.internal.private_key : {"kty":"EC","d":"TUFSS0VS"}\n' + PORT,
+        f"acme.internal.private_key : {CUT}\n" + PORT,
+    ),
+    "a key inside one line": (
+        '"k": "-----BEGIN PRIVATE KEY-----\\nTUFSS0VS\\n-----END PRIVATE KEY-----",\n',
+        f'"k": "{CUT}",\n',
+    ),
+    "a key outside the settings": (
+        f"some file:\n{EC_KEY}the next line\n",
+        f"some file:\n{CUT}\nthe next line\n",
+    ),
+    "a key with header lines of its own": (
+        "x.priv_key: -----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
+        f"DEK-Info: AES-256-CBC,00\n\n{KEY_BODY}-----END RSA PRIVATE KEY-----\n{PORT}",
+        f"x.priv_key: {CUT}\n{PORT}",
+    ),
+    "a key that never ends, then a section": (
+        f"-----BEGIN ENCRYPTED PRIVATE KEY-----\n{KEY_BODY}{SECTION}{PORT}",
+        f"{CUT}\n{SECTION}{PORT}",
+    ),
+    "a key that never ends, then the end": (
+        f"{PORT}-----BEGIN PRIVATE KEY-----\n{KEY_BODY}",
+        f"{PORT}{CUT}\n",
+    ),
+    "line ends of the server are kept": (
+        f"a.private_key : TUFSS0VS\r\n{PORT}".replace("943\n", "943\r\n"),
+        f"a.private_key : {CUT}\r\n{PORT}".replace("943\n", "943\r\n"),
+    ),
+}
+KEPT = (
+    "cs.priv_key                             : [redacted]\n"
+    "x.private_key                           : \n"
+    "x.private_key_note: \r\n"
+    + CERTIFICATE
+    + PUBLIC
+    + "a line about a private_key : in a sentence\n"
+    + PORT
+)
+
+
+@pytest.mark.parametrize("name", REPORTS)
+async def test_a_private_key_in_the_support_report_is_not_saved(
+    tmp_path: Path, name: str
+) -> None:
+    # Access Server prints acme.internal.private_key and acme.internal.cert_private_key
+    # in clear (QA, on a server with a Let's Encrypt certificate).
+    report, expected = REPORTS[name]
+    server = report_server(tmp_path, httpx.Response(200, text=report))
+    result = await server.call("create_support_report", {})
+    (path,) = saved(tmp_path)
+    assert path.read_bytes().decode("utf-8") == expected
+    assert result["size_bytes"] == len(expected.encode("utf-8"))
+
+
+async def test_a_support_report_without_a_private_key_is_saved_as_it_is(
+    tmp_path: Path,
+) -> None:
+    server = report_server(tmp_path, httpx.Response(200, text=KEPT))
+    await server.call("create_support_report", {})
+    (path,) = saved(tmp_path)
+    assert path.read_bytes().decode("utf-8") == KEPT
+
+
 async def test_the_support_report_is_given_five_minutes(tmp_path: Path) -> None:
     server = report_server(tmp_path)
     await server.call("create_support_report", {})

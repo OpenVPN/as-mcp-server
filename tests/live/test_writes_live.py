@@ -550,6 +550,41 @@ async def test_the_support_report_is_saved_whole_and_stays_out_of_the_result(
     assert "Support summary" not in (tmp_path / "audit.jsonl").read_text("utf-8")
 
 
+ACME_KEYS = ("acme.internal.private_key", "acme.internal.cert_private_key")
+NOT_A_KEY = (
+    "-----BEGIN EC PRIVATE KEY-----\n"
+    "QVNNQ1BURVNUS0VZTElORTAxQVNNQ1BURVNUS0VZTElORTAx\n"
+    "QVNNQ1BURVNUS0VZTElORTAyQVNNQ1BURVNUS0VZTElORTAy\n"
+    "-----END EC PRIVATE KEY-----\n"
+)
+
+
+async def test_a_private_key_the_server_prints_is_cut_from_the_saved_report(
+    stand, tmp_path: Path
+) -> None:
+    """Access Server prints the two ACME keys of a server with a Let's Encrypt
+    certificate in clear. The stand has none, so the settings are put there with
+    sacli and removed again; the value is marker text, not a key."""
+    name, settings = stand
+    server = Live(name, settings, tmp_path)
+    try:
+        for key in ACME_KEYS:
+            sacli(name, "--key", key, "--value", NOT_A_KEY, "ConfigPut")
+        result = await server.call("create_support_report", {}, answer="none")
+    finally:
+        for key in ACME_KEYS:
+            sacli(name, "--key", key, "ConfigDel")
+    path = Path(result["path"])
+    text = path.read_text("utf-8")
+    lines = text.strip().splitlines()
+    for key in ACME_KEYS:
+        (line,) = [found for found in lines if found.startswith(key)]
+        assert line.endswith(": [redacted by as-mcp-server]"), line
+    assert "QVNNQ1BURVNUS0VZ" not in text and "PRIVATE KEY-----" not in text
+    assert "Support summary" in lines[0] and "End Support summary" in lines[-1]
+    assert result["size_bytes"] == path.stat().st_size > 10_000
+
+
 async def test_an_approval_answered_after_ten_minutes_changes_nothing(
     live, monkeypatch: pytest.MonkeyPatch
 ) -> None:
