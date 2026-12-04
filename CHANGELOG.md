@@ -72,6 +72,11 @@ its group.
   preview; nothing was written."). Before, `create_user` and `create_group` showed
   `admin: false`, and a server default changed to `true` in the meantime made the new
   record an administrator.
+- `update_group` reads the members of the group, and they are part of what you approve;
+  the result shows them as `members` in `before` and `after`. If someone joins or leaves
+  the group while the question is open, nothing is written. Before, a user who joined in
+  the meantime got the new values of the group, and with an app of the older MCP protocol
+  the account the server signs in with could be moved into the group and be locked out.
 - `block_user` says in its description that `deny` alone refuses both new VPN connections
   and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
   3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.

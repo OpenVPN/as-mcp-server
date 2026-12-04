@@ -1351,6 +1351,46 @@ async def test_mfa_for_the_own_account_is_refused_in_auto_mode(tmp_path: Path) -
     assert server.audit()[0]["outcome"] == "refused_auto_limit"
 
 
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_member_who_joins_the_group_during_the_prompt_is_a_changed_state(
+    tmp_path: Path, mode: str
+) -> None:
+    # Security review MCP-05: bob joined while the question was open and got the
+    # administrator rights that the question showed for a group without him.
+    server = FakeServer(tmp_path)
+
+    def bob_joins() -> None:
+        server.users["bob"]["group"] = "mfa"
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(
+            server, bob_joins, "update_group", {"name": "mfa", "admin": True}, mode=mode
+        )
+    assert str(error.value) == MSG_CHANGED and server.sent(SET) == []
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_the_own_account_that_joins_the_group_during_the_prompt_is_not_locked_out(
+    tmp_path: Path, mode: str
+) -> None:
+    server = FakeServer(tmp_path)
+
+    def the_own_account_joins() -> None:
+        server.users["openvpn"]["group"] = "mfa"
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(
+            server,
+            the_own_account_joins,
+            "update_group",
+            {"name": "mfa", "deny_web": True},
+            mode=mode,
+        )
+    # The second call of the newer protocol plans again and meets the lockout guard.
+    expected = MSG_CHANGED if mode == "legacy" else MSG_LOCKOUT.format(name="openvpn")
+    assert str(error.value) == expected and server.sent(SET) == []
+
+
 async def test_mfa_through_the_own_group_is_refused_in_auto_and_warned_in_prompt(
     tmp_path: Path,
 ) -> None:

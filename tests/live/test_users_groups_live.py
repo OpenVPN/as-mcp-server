@@ -195,6 +195,43 @@ async def test_a_server_default_changed_while_the_question_is_open_stops_a_creat
     assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
 
 
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("joiner", ["a user", "the own account"])
+async def test_a_member_who_joins_while_the_question_is_open_stops_a_group_change(
+    scratch, mode: str, joiner: str
+) -> None:
+    """Security review MCP-05: someone joins the group while the administrator reads
+    the question, which showed the group without that member."""
+    stand = scratch.live.name
+    await scratch.auto("create_group", {"name": scratch.group})
+    name = scratch.live.settings.user
+    if joiner == "a user":
+        name = scratch.user
+        await scratch.auto("create_user", {"users": [{"username": name}]})
+    membership = ("--user", name, "--key", "conn_group")
+
+    async def handler(message, response_type, params, context):
+        sacli(stand, *membership, "--value", scratch.group, "UserPropPut")
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    try:
+        async with Client(
+            scratch.live.mcp, mode=mode, elicitation_handler=handler
+        ) as client:
+            with pytest.raises(ToolError) as refused:
+                await client.call_tool(
+                    "update_group",
+                    {"name": scratch.group, "allow_generate_profiles": False},
+                )
+    finally:
+        sacli(stand, *membership, "UserPropDel")
+    assert str(refused.value) == MSG_CHANGED
+    group = await scratch.group_record(scratch.group)
+    assert group["allow_generate_profiles"]["value"] is True
+    assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
+
+
 async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> None:
     name = scratch.user
     created = await scratch.auto(

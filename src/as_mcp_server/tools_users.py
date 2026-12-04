@@ -1129,13 +1129,13 @@ class _UpdateGroup:
     async def read(self, client: AccessServerClient, item: str) -> dict[str, Any]:
         group = await read_group(client, item)
         self._group = group
-        before = _state(group)
+        members = await _members(client, item)
+        names = sorted(str(member["name"]) for member in members)
         if self._may_block():
             # Members that inherit the block keep their running sessions.
-            self._members = await _members(client, item)
-            names = [str(member["name"]) for member in self._members]
+            self._members = members
             self._sessions = await sessions_of(client, names)
-        return before
+        return {**_state(group), "members": names}
 
     def plan(self, item: str, before: dict[str, Any], own: Own) -> Plan:
         assert self._group is not None
@@ -1181,7 +1181,8 @@ class _UpdateGroup:
     async def verify(self, client: AccessServerClient, item: str) -> dict[str, Any]:
         group = await read_group(client, item)
         _check_written(group, self.changes, self.reset, ["written"])
-        return _state(group)
+        members = await _members(client, item)
+        return {**_state(group), "members": sorted(str(m["name"]) for m in members)}
 
 
 def _member_effect(
