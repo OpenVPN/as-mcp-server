@@ -424,7 +424,25 @@ async def test_a_failed_assignment_deletes_the_new_rule_set_again(
     assert server.writes() == [ADD[1], ASSIGN[1], DELETE[1]]
     assert server.sent(DELETE) == [{"ids": [2]}]
     assert 2 not in server.sets
-    assert [line["outcome"] for line in server.audit()] == ["failed"]
+    assert [line["outcome"] for line in server.audit()] == ["failed", "applied"]
+
+
+async def test_the_delete_of_the_new_rule_set_has_its_own_audit_line(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    server.fail[ASSIGN] = (400, {"reason": "Non-existent subject name: alice"})
+    await server.save({"name": "Web", "comment": "for staff", "owners": ["alice"]})
+    failed, cleanup = server.audit()
+    assert (failed["target"], failed["outcome"]) == ("Web", "failed")
+    assert cleanup["tool"] == "save_access_ruleset"
+    assert cleanup["target"] == "rule set 2"
+    assert cleanup["outcome"] == "applied"
+    assert cleanup["before"] == {"id": 2, "name": "Web", "comment": "for staff"}
+    assert cleanup["after"] == {"exists": False}
+    assert cleanup["error"] is None
+    assert cleanup["batch_id"] is not None
+    assert cleanup["batch_id"] == failed["batch_id"]
 
 
 async def test_when_the_cleanup_fails_too_the_result_names_the_rule_set(
@@ -440,6 +458,33 @@ async def test_when_the_cleanup_fails_too_the_result_names_the_rule_set(
     assert "rule set 2 has no owner" in item["detail"]
     assert "delete_access_rulesets" in item["detail"]
     assert item["detail"].endswith("(done: created)")
+    kept, cleanup = server.audit()
+    assert (kept["target"], kept["outcome"]) == ("Web", "partial")
+    assert kept["after"]["id"] == 2
+    assert (cleanup["target"], cleanup["outcome"]) == ("rule set 2", "failed")
+    assert cleanup["before"] == {"id": 2, "name": "Web", "comment": ""}
+    assert cleanup["after"] is None
+    assert cleanup["error"].endswith("(500): busy")
+    assert cleanup["batch_id"] == kept["batch_id"]
+
+
+async def test_a_cleanup_nobody_saw_answered_is_logged_as_unknown(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    server.fail[ASSIGN] = (400, {"reason": "Non-existent subject name: alice"})
+    server.fail[DELETE] = httpx.ReadTimeout("slow")
+    result = await server.save({"name": "Web", "owners": ["alice"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "partial"
+    assert server.writes() == [ADD[1], ASSIGN[1], DELETE[1]]
+    kept, cleanup = server.audit()
+    assert kept["outcome"] == "partial"
+    assert (cleanup["target"], cleanup["outcome"]) == (
+        "rule set 2",
+        "unknown_after_timeout",
+    )
+    assert cleanup["after"] is None
 
 
 async def test_a_timeout_of_the_assignment_is_not_repeated(tmp_path: Path) -> None:

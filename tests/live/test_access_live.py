@@ -5,13 +5,14 @@ a warm restart, so that test restarts twice and is marked slow."""
 from __future__ import annotations
 
 import asyncio
+import re
 
 import pytest
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 
-from as_mcp_server.client import ClientHolder
+from as_mcp_server.client import AccessServerClient, ClientHolder
 from as_mcp_server.texts import (
     AUTO_ACCESS,
     MSG_AUTO_LIMIT,
@@ -287,6 +288,69 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
             await api.post("/access/rulesets/delete", {"ids": made})
     assert await scratch.call("list_access_rulesets") == before
     assert await scratch.call("list_access_rules", {"ruleset_ids": [1]}) == staff_rules
+
+
+@pytest.mark.parametrize("cleanup_works", [True, False])
+async def test_a_new_rule_set_deleted_again_has_its_own_audit_line(
+    scratch,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    cleanup_works: bool,
+) -> None:
+    """The server creates the rule set and then refuses its owner, so the tool
+    deletes the rule set again. To get there, the owner is sent under a name nobody
+    has; for the other case the delete is sent with an id nobody has."""
+    api = ClientHolder(scratch.live.settings).get()
+    before = await scratch.call("list_access_rulesets")
+    await scratch.call("create_user", {"users": [{"username": scratch.user}]})
+    name = f"{scratch.user}-rs"
+    real = AccessServerClient.post
+
+    async def post(self, path, body=None, **more):
+        if path == "/access/user-rulesets/modify":
+            body = {"add": {f"{scratch.user}-gone": body["add"][scratch.user]}}
+        if path == "/access/rulesets/delete" and not cleanup_works:
+            body = {"ids": [999_999_999]}
+        return await real(self, path, body, **more)
+
+    left: list[int] = []
+    try:
+        with monkeypatch.context() as patched:
+            patched.setattr(AccessServerClient, "post", post)
+            result = await scratch.call(
+                "save_access_ruleset", {"name": name, "owners": [scratch.user]}
+            )
+        (item,) = result["items"]
+        if cleanup_works:
+            assert item["outcome"] == "failed", item
+            said = re.search(r"new rule set (\d+) was deleted again", item["detail"])
+            assert said is not None, item
+            new = int(said.group(1))
+            with pytest.raises(ToolError):
+                await api.post("/access/rules/list", {"ruleset_ids": [new]})
+        else:
+            assert item["outcome"] == "partial", item
+            new = item["id"]
+            left.append(new)
+            assert await api.post("/access/rules/list", {"ruleset_ids": [new]})
+        *_, kept, cleanup = scratch.live.audit()
+        assert (kept["target"], kept["outcome"]) == (name, item["outcome"])
+        assert cleanup["tool"] == "save_access_ruleset"
+        assert cleanup["target"] == f"rule set {new}"
+        assert cleanup["before"] == {"id": new, "name": name, "comment": ""}
+        assert cleanup["batch_id"] is not None
+        assert cleanup["batch_id"] == kept["batch_id"]
+        if cleanup_works:
+            assert cleanup["outcome"] == "applied"
+            assert cleanup["after"] == {"exists": False}
+            assert cleanup["error"] is None
+        else:
+            assert cleanup["outcome"] == "failed"
+            assert cleanup["after"] is None
+            assert "/access/rulesets/delete" in cleanup["error"]
+    finally:
+        if left:
+            await api.post("/access/rulesets/delete", {"ids": left})
+    assert await scratch.call("list_access_rulesets") == before
 
 
 async def approved_after(mcp, tool: str, args: dict, change, *, mode: str = "legacy"):

@@ -212,6 +212,17 @@ class Plan:
     lockout: str | None = None
 
 
+@dataclass(frozen=True)
+class Cleanup:
+    """A write that takes a step of an item back. It gets an audit line of its own."""
+
+    target: str
+    outcome: Outcome
+    before: Any = None
+    after: Any = None
+    error: str | None = None
+
+
 class Partial(Exception):
     """A multi-step item stopped midway, or the server does not show what was
     written. `result` carries what the administrator still needs (a serial, a
@@ -222,11 +233,21 @@ class Partial(Exception):
         steps_done: list[str],
         error: str,
         result: dict[str, Any] | None = None,
+        cleanup: Cleanup | None = None,
     ) -> None:
         super().__init__(error)
         self.steps_done = list(steps_done)
         self.error = error
         self.result = dict(result or {})
+        self.cleanup = cleanup
+
+
+class Undone(ToolError):
+    """An item failed, and the step it had made was taken back."""
+
+    def __init__(self, message: str, cleanup: Cleanup) -> None:
+        super().__init__(message)
+        self.cleanup = cleanup
 
 
 class WriteOp[Item](Protocol):
@@ -354,6 +375,7 @@ class _Row:
     after: Any = None
     detail: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    cleanup: Cleanup | None = None
 
 
 @dataclass
@@ -641,7 +663,18 @@ async def run_write[Item](
         for row in rows:
             if row.outcome != "not attempted":
                 audited = "applied" if row.outcome == "done" else row.outcome
+                undo = row.cleanup
+                if undo is not None and run.batch_id is None:
+                    run.batch_id = uuid.uuid4().hex
                 run.audit(row, audited)  # type: ignore[arg-type]
+                if undo is not None:
+                    shown = _Row(
+                        undo.target,
+                        before=undo.before,
+                        after=undo.after,
+                        detail=undo.error,
+                    )
+                    run.audit(shown, undo.outcome)
 
     changed = any(row.outcome in ("done", "partial") for row in rows)
     notes = [*([op.note] if changed else []), *warnings, *run.problems]
@@ -700,6 +733,8 @@ async def _apply_and_verify[Item](
         return False
     except ToolError as exc:
         row.outcome, row.detail = "failed", str(exc)
+        if isinstance(exc, Undone):
+            row.cleanup = exc.cleanup
         return False
     except Exception as exc:
         log.exception("unexpected error while writing %s", row.target)
@@ -756,6 +791,8 @@ def _partial(row: _Row, exc: Partial) -> None:
     done = ", ".join(exc.steps_done) or "nothing"
     row.detail = f"{exc.error} (done: {done})"
     row.extra = {**row.extra, **exc.result}
+    if exc.cleanup is not None:
+        row.cleanup = exc.cleanup
 
 
 async def _state_or_none(reading: Any) -> Any:

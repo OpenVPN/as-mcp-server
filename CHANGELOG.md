@@ -62,6 +62,10 @@ its group.
   share the config dir write to the same Access Server one after another (a file lock, freed
   when a process ends). A process that waits longer than 60 seconds writes nothing and says
   so. Before, only the calls inside one process took turns.
+- `save_access_ruleset` deletes a new rule set again when it cannot give it to its owners.
+  This delete now has its own line in `audit.jsonl`: target `rule set <id>`, outcome
+  `applied`, `failed` or `unknown_after_timeout`, and the same `batch_id` as the line of the
+  save. Before, the id was only inside the error text of the failed save.
 - The audit line of an approval answer that came too late, or belongs to no question, names
   the tool and holds no arguments. Before, it held the arguments as the client sent them, so
   a `login` call with a code left the code in `audit.jsonl`. Such a call for a tool the

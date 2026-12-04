@@ -388,6 +388,8 @@ mode, server, the state before and after. A call whose arguments are invalid by 
 (for example `update_user` with `deny=true`, no field at all, or more than 100 items) is
 turned down before any check and leaves no line. Saving a support report changes nothing but leaves one line
 (outcome `applied` or `failed`), so repeated reports can be seen.
+When `save_access_ruleset` cannot give a new rule set to its owners, it deletes the rule set
+again; this delete has a line of its own (target `rule set <id>`) next to the line of the save.
 Secrets are not written to the log. The file is not rotated.
 
 **Blocking a user.** `block_user` sets `deny` and disconnects, because Access Server does not

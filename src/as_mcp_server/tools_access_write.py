@@ -55,9 +55,11 @@ from as_mcp_server.writes import (
     MAX_ITEMS,
     RESULT_HELP,
     WRITE,
+    Cleanup,
     Own,
     Partial,
     Plan,
+    Undone,
     WriteDeps,
     kind_of,
     run_write,
@@ -610,17 +612,27 @@ class _SaveAccessRuleset:
         except RequestTimeoutError:
             raise
         except ToolError as exc:
+            target = f"rule set {new}"
+            made = {"id": new, "name": item.name, "comment": self._comment}
             try:
                 await client.post("/access/rulesets/delete", {"ids": [new]})
             except ToolError as cleanup:
+                unseen = isinstance(cleanup, RequestTimeoutError)
                 raise Partial(
                     ["created"],
                     f"{exc} Deleting the new rule set again failed too ({cleanup}): "
                     + _unowned(new),
                     {"id": new},
+                    Cleanup(
+                        target,
+                        "unknown_after_timeout" if unseen else "failed",
+                        made,
+                        error=str(cleanup),
+                    ),
                 ) from cleanup
-            raise ToolError(
-                f"{exc} The new rule set {new} was deleted again; nothing was changed."
+            raise Undone(
+                f"{exc} The new rule set {new} was deleted again; nothing was changed.",
+                Cleanup(target, "applied", made, {"exists": False}),
             ) from exc
         return {"id": new}
 
