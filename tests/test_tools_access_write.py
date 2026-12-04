@@ -27,10 +27,12 @@ from as_mcp_server.texts import (
 )
 from as_mcp_server.tools_access_write import MSG_NO_DEFAULT_VIA
 from as_mcp_server.versions import untested_refusal
-from tests.conftest import LOGIN, Router, body_of, call_tool
+from as_mcp_server.writes import MSG_CHANGED
+from tests.conftest import LOGIN, MODES, Router, body_of, call_tool
 from tests.conftest import load_fixture as fixture
 from tests.test_effective import own as own_value
 from tests.test_effective import record
+from tests.test_tools_sessions import approve_after
 from tests.test_writes import users_route
 
 pytestmark = pytest.mark.usefixtures("clean_env")
@@ -151,6 +153,7 @@ class FakeServer:
 
 WIDE = item("alice", route("10.0.0.0/24"))
 DENY_HOST = {"subnet": "10.0.0.5", "allow": False, "via": "route"}
+NEW_NET = {"subnet": "192.168.5.0/24", "allow": True, "via": "route"}
 
 
 async def test_a_deny_under_a_wider_allow_is_written_in_front_in_one_request(
@@ -168,6 +171,57 @@ async def test_a_deny_under_a_wider_allow_is_written_in_front_in_one_request(
         "deny 10.0.0.5/32 (route)",
         "allow 10.0.0.0/24 (route)",
     ]
+
+
+PORTS = [{"protocol": "tcp", "start_port": 1000 + number} for number in range(80)]
+NOTED = {**route("10.0.0.0/24"), "note": "kept as the server returned it"}
+
+
+async def question(server: FakeServer, args: dict[str, Any]) -> str:
+    seen: list[str] = []
+    with pytest.raises(ToolError):
+        await server.call(args, seen=seen, answer="decline")
+    return seen[0]
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize(
+    ("entry", "changed"),
+    [
+        (
+            route("10.0.0.0/24", service=PORTS),
+            route(
+                "10.0.0.0/24",
+                service=[*PORTS[:-1], {"protocol": "tcp", "start_port": 9999}],
+            ),
+        ),
+        (NOTED, {**NOTED, "subnet": route("10.0.7.0/24")["subnet"]}),
+    ],
+    ids=["a service behind the shown ones", "an entry the server has in its own form"],
+)
+async def test_a_change_the_entry_line_does_not_show_is_a_changed_state(
+    tmp_path: Path, mode: str, entry: dict, changed: dict
+) -> None:
+    server = FakeServer(tmp_path, lists=[item("alice", entry)])
+    args = {"owner": "alice", "add": [NEW_NET]}
+    asked = await question(server, args)
+    server.lists = [item("alice", changed)]
+    assert await question(server, args) == asked  # it cannot tell the two lists apart
+    server.lists = [item("alice", entry)]
+
+    def another_admin_changes_the_entry() -> None:
+        server.lists = [item("alice", changed)]
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(
+            server,
+            another_admin_changes_the_entry,
+            "modify_access_list",
+            args,
+            mode=mode,
+        )
+    assert str(error.value) == MSG_CHANGED and server.sent(SET) == []
+    assert server.lists == [item("alice", changed)]
 
 
 async def test_the_preview_shows_the_list_after_the_change_in_order(

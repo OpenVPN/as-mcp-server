@@ -1194,6 +1194,20 @@ def _member_effect(
     return Effect("user", str(member["name"]), before, _guarded(after))
 
 
+def _membership(members: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+    """The members of a group, and those a block of the group does not reach."""
+    return {
+        "members": sorted(str(member["name"]) for member in members),
+        "members_with_own_deny_false": sorted(
+            str(member["name"])
+            for member in members
+            if isinstance(member.get("deny"), Mapping)
+            and member["deny"].get("inherited") is False
+            and member["deny"].get("value") is False
+        ),
+    }
+
+
 @dataclass
 class _BlockGroup:
     """deny=true on a group, then the VPN sessions of the members it blocks: a
@@ -1223,7 +1237,7 @@ class _BlockGroup:
         self._members = await _members(client, item)
         names = sorted(str(member["name"]) for member in self._members)
         self._sessions = await sessions_of(client, names)
-        return {**_state(group), "members": names}
+        return {**_state(group), **_membership(self._members)}
 
     def plan(self, item: str, before: dict[str, Any], own: Own) -> Plan:
         assert self._group is not None
@@ -1297,8 +1311,7 @@ class _BlockGroup:
         ]
         if left:
             raise Partial(self._done(), f"{MSG_STILL_CONNECTED} for: {', '.join(left)}")
-        members = await _members(client, item)
-        return {**state, "members": sorted(str(member["name"]) for member in members)}
+        return {**state, **_membership(await _members(client, item))}
 
 
 @dataclass

@@ -77,6 +77,20 @@ its group.
   the group while the question is open, nothing is written. Before, a user who joined in
   the meantime got the new values of the group, and with an app of the older MCP protocol
   the account the server signs in with could be moved into the group and be locked out.
+- The account the server signs in with is part of what you approve, for every write tool:
+  its group and its nine values, each with where it comes from. If it changed while the
+  question was open, nothing is written. Before, with an app of the older MCP protocol, an
+  `update_group` on the group of this account could lock the account out when it stopped
+  setting `deny_web` itself in the meantime.
+- `block_group` names the members that set `deny=false` themselves as part of what you
+  approve; the result shows them as `members_with_own_deny_false` in `before` and `after`.
+  Before, a member that started to follow the group while the question was open was
+  blocked although the question said it would not be, and with an app of the older MCP
+  protocol it kept its VPN session.
+- `modify_access_list` compares every entry in full before the write; the result shows a
+  short `access_list_digest` in `before` and `after`. A line of the list shortens a long
+  list of services, so a change behind the shown ones went unnoticed, and with an app of
+  the older MCP protocol the write put the old entry back.
 - `block_user` says in its description that `deny` alone refuses both new VPN connections
   and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
   3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.

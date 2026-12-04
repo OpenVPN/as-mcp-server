@@ -9,6 +9,7 @@ only after a warm restart.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -363,6 +364,7 @@ class _ModifyAccessList:
         return {
             "kind": kind,
             "access_list": [entry.label() for entry in self._current],
+            "access_list_digest": _digest(self._current, item.owner, self._kind),
             "default_via": await _default_via(client),
         }
 
@@ -424,6 +426,14 @@ class _ModifyAccessList:
                 "UI before a warm restart",
             )
         return state
+
+
+def _digest(entries: list[Item], owner: str, kind: Kind) -> str:
+    """Every entry in full. A line of the list shortens a long list of services, and
+    an entry kept as the server returned it shows only its class."""
+    full = [entry.api(owner, kind) for entry in entries]
+    text = json.dumps(full, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True)

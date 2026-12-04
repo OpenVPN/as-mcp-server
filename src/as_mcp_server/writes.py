@@ -164,6 +164,13 @@ class WriteDeps:
         )
 
 
+def _beside(own: Own) -> list[Any]:
+    """What a plan and the guards use beside the items themselves: the values a
+    record inherits from the server, and the own account with its group."""
+    account = {name: own.user.get(name) for name in INHERITABLE}
+    return [own.base, {"group": own.group, **account}]
+
+
 async def _all_pages(
     client: AccessServerClient, path: str, extra: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], bool]:
@@ -585,7 +592,7 @@ async def run_write[Item](
         warnings,
         head_changes=getattr(op, "head_changes", None),
     )
-    shown = [[row.before for row in rows], own.base]
+    shown = [[row.before for row in rows], _beside(own)]
     decision = await ask(ctx, mode, text, binding(op.tool, args, shown))
     if isinstance(decision, mcp_types.InputRequiredResult):
         return decision
@@ -605,10 +612,10 @@ async def run_write[Item](
     try:
         async with deps.lock.hold(client.config.url):
             try:
-                base = (await deps.own()).base
+                now = await deps.own()
             except ToolError as exc:
                 raise run.refuse(rows, "failed", str(exc)) from exc
-            if canonical(base) != canonical(own.base):
+            if canonical(_beside(now)) != canonical(_beside(own)):
                 raise run.refuse(rows, "refused_changed", MSG_CHANGED)
             for index, (item, row) in enumerate(zip(items, rows, strict=True)):
                 try:

@@ -1391,6 +1391,60 @@ async def test_the_own_account_that_joins_the_group_during_the_prompt_is_not_loc
     assert str(error.value) == expected and server.sent(SET) == []
 
 
+@pytest.mark.parametrize("mode", MODES)
+async def test_an_own_value_the_own_account_loses_during_the_prompt_is_not_a_lockout(
+    tmp_path: Path, mode: str
+) -> None:
+    server = FakeServer(tmp_path)
+    server.users["openvpn"] = {
+        "own": {"admin": True, "deny_web": False},
+        "group": "mfa",
+    }
+
+    def the_own_value_is_removed() -> None:
+        del server.users["openvpn"]["own"]["deny_web"]
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(
+            server,
+            the_own_value_is_removed,
+            "update_group",
+            {"name": "mfa", "deny_web": True},
+            mode=mode,
+        )
+    # The second call of the newer protocol plans again and meets the lockout guard.
+    expected = MSG_CHANGED if mode == "legacy" else MSG_LOCKOUT.format(name="openvpn")
+    assert str(error.value) == expected and server.sent(SET) == []
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize(
+    ("tool", "args", "refused"),
+    [
+        ("block_group", {"names": ["staff"]}, "MSG_BLOCK_OWN_GROUP"),
+        ("delete_group", {"name": "staff"}, "MSG_LOCKOUT"),
+    ],
+)
+async def test_the_own_account_that_joins_a_group_during_the_prompt_keeps_its_group(
+    tmp_path: Path, mode: str, tool: str, args: dict, refused: str
+) -> None:
+    server = FakeServer(tmp_path)
+
+    def the_own_account_joins() -> None:
+        server.users["openvpn"]["group"] = "staff"
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(server, the_own_account_joins, tool, args, mode=mode)
+    again = {
+        "MSG_BLOCK_OWN_GROUP": MSG_BLOCK_OWN_GROUP.format(
+            name="openvpn", group="staff"
+        ),
+        "MSG_LOCKOUT": MSG_LOCKOUT.format(name="openvpn"),
+    }[refused]
+    assert str(error.value) == (MSG_CHANGED if mode == "legacy" else again)
+    assert server.sent(SET) == [] and "staff" in server.groups
+
+
 async def test_mfa_through_the_own_group_is_refused_in_auto_and_warned_in_prompt(
     tmp_path: Path,
 ) -> None:
@@ -1814,6 +1868,29 @@ async def test_block_group_sets_deny_then_disconnects_only_blocked_members(
     assert item["after"]["deny"] is True
     assert result["notes"] == [NOTE_LIVE]
     assert [line["outcome"] for line in server.audit()] == ["applied"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_member_that_drops_its_own_deny_during_the_prompt_is_a_changed_state(
+    tmp_path: Path, mode: str
+) -> None:
+    server = FakeServer(tmp_path)
+    server.users["bob"]["group"] = "staff"  # sets deny=false himself
+    server.connect("bob", 1)
+
+    def bob_follows_the_group() -> None:
+        del server.users["bob"]["own"]["deny"]
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(
+            server,
+            bob_follows_the_group,
+            "block_group",
+            {"names": ["staff"]},
+            mode=mode,
+        )
+    assert str(error.value) == MSG_CHANGED and server.sent(SET) == []
+    assert [s["username"] for s in server.sessions] == ["bob"]
 
 
 async def test_a_group_change_that_cannot_block_reads_no_sessions(

@@ -25,6 +25,7 @@ from as_mcp_server.texts import (
     NOTE_DOMAIN_RULES,
 )
 from as_mcp_server.tools_access_write import MSG_DEFAULT_OWNER, MSG_RULESET_NOTHING
+from tests.conftest import MODES
 from tests.live.probe import NAME_T1, NAME_T2, T1, T2, Probe
 from tests.live.test_users_groups_live import scratch  # noqa: F401  (the fixture)
 from tests.live.test_writes_live import sacli
@@ -83,7 +84,9 @@ async def test_a_deny_for_one_host_in_front_of_an_allow_blocks_only_that_host(
     )
     (item,) = allowed["items"]
     assert item["outcome"] == "done", item
+    digest = item["before"].pop("access_list_digest")
     assert item["before"] == {"kind": "user", "access_list": [], "default_via": "nat"}
+    assert len(digest) == 16 and digest != item["after"]["access_list_digest"]
     assert item["after"]["access_list"] == ["allow 10.77.0.0/24 (nat)"]
     assert NOTE_ACCESS_LIST_RESTART in allowed["notes"]
 
@@ -286,7 +289,7 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
     assert await scratch.call("list_access_rules", {"ruleset_ids": [1]}) == staff_rules
 
 
-async def approved_after(mcp, tool: str, args: dict, change):
+async def approved_after(mcp, tool: str, args: dict, change, *, mode: str = "legacy"):
     """Call `tool`; the admin says yes, but `change` happens on the server while
     the question is open."""
 
@@ -295,8 +298,73 @@ async def approved_after(mcp, tool: str, args: dict, change):
         fields = params.requested_schema.get("properties", {})
         return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
 
-    async with Client(mcp, mode="legacy", elicitation_handler=handler) as client:
+    async with Client(mcp, mode=mode, elicitation_handler=handler) as client:
         return (await client.call_tool(tool, args)).structured_content
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_service_changed_behind_the_shown_ones_stops_an_access_list_change(
+    scratch,  # noqa: F811
+    mode: str,
+) -> None:
+    """A line of the list shortens a long list of services, so the question cannot
+    show a change behind the shown ones; the write must still notice it."""
+    api = ClientHolder(scratch.live.settings).get()
+    name = scratch.user
+    await scratch.call("create_user", {"users": [{"username": name}]})
+    ranges = [
+        {"protocol": "tcp", "port": 1000 + 10 * n, "end_port": 1009 + 10 * n}
+        for n in range(60)
+    ]
+
+    async def raw() -> list[dict]:
+        body = {"users": [name], "filters": {"object_type": "user"}}
+        listed = await api.post("/userprop/access/list", body)
+        return [p for p in listed["profiles"] if p.get("username") == name]
+
+    try:
+        made = await scratch.call(
+            "modify_access_list",
+            {"owner": name, "add": [{**NETWORK, "services": ranges}]},
+        )
+        assert made["items"][0]["outcome"] == "done", made
+        (label,) = made["items"][0]["after"]["access_list"]
+        assert " more (nat)" in label
+        (entry,) = await raw()
+
+        async def another_admin_changes_the_last_service() -> None:
+            services = entry["access_route"]["subnet"]["service"]
+            last = {**services[-1], "start_port": 9990, "end_port": 9999}
+            subnet = {
+                **entry["access_route"]["subnet"],
+                "service": [*services[:-1], last],
+            }
+            changed = {
+                **entry,
+                "access_route": {**entry["access_route"], "subnet": subnet},
+            }
+            await api.post(
+                "/userprop/access/set",
+                {"items_remove": [entry], "items_append": [changed]},
+            )
+
+        with pytest.raises(ToolError) as error:
+            await approved_after(
+                scratch.live.mcp,
+                "modify_access_list",
+                {"owner": name, "add": [{"subnet": "192.168.250.0/24", "allow": True}]},
+                another_admin_changes_the_last_service,
+                mode=mode,
+            )
+        assert str(error.value) == MSG_CHANGED
+        (now,) = await raw()
+        assert now["access_route"]["subnet"]["service"][-1]["start_port"] == 9990
+        (shown,) = await labels(scratch, name, "user")
+        assert shown == "allow nat 10.77.0.0/24"
+    finally:
+        left = await raw()
+        if left:
+            await api.post("/userprop/access/set", {"items_remove": left})
 
 
 async def test_a_rule_set_is_given_moved_and_taken_away(scratch) -> None:  # noqa: F811

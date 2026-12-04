@@ -350,8 +350,9 @@ RADIUS sign-in and the case-sensitive option off, Access Server treats such name
 **Lists.** A tool that takes a list handles up to 100 items in one call with one approval.
 Every item is checked before anything is written; one bad item refuses the whole call. When
 you approve, every item is read again, and so are the values that users and groups
-inherit from the server: if one of them changed on the server while the
-question was open, nothing is written and every item is `refused_changed`. After that the
+inherit from the server and the account the server signs in with: if one of them changed
+on the server while the question was open, nothing is written and every item is
+`refused_changed`. After that the
 items are written in order; at the first item that is not done the rest is not attempted.
 Items written before it stay written: nothing is rolled back. The
 result says per item: `done`, `partial` (some steps done; `detail` says which and what to do

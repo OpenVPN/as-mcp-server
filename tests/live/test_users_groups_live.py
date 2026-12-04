@@ -232,6 +232,77 @@ async def test_a_member_who_joins_while_the_question_is_open_stops_a_group_chang
     assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
 
 
+@pytest.mark.parametrize("mode", MODES)
+async def test_the_own_account_changed_while_the_question_is_open_stops_a_write(
+    scratch, mode: str
+) -> None:
+    """The lockout checks read the own account before the question, so a change of
+    it while the question is open must stop the write."""
+    stand = scratch.live.name
+    await scratch.auto("create_group", {"name": scratch.group})
+    own_value = ("--user", scratch.live.settings.user, "--key", "prop_autogenerate")
+
+    async def handler(message, response_type, params, context):
+        sacli(stand, *own_value, "--value", "true", "UserPropPut")
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    try:
+        async with Client(
+            scratch.live.mcp, mode=mode, elicitation_handler=handler
+        ) as client:
+            with pytest.raises(ToolError) as refused:
+                await client.call_tool(
+                    "update_group",
+                    {"name": scratch.group, "allow_generate_profiles": False},
+                )
+        own = await scratch.user_record(scratch.live.settings.user)
+        assert own["allow_generate_profiles"]["inherited"] is False
+    finally:
+        sacli(stand, *own_value, "UserPropDel")
+    assert str(refused.value) == MSG_CHANGED
+    group = await scratch.group_record(scratch.group)
+    assert group["allow_generate_profiles"]["value"] is True
+    assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_member_that_stops_setting_deny_itself_stops_a_group_block(
+    scratch, mode: str
+) -> None:
+    """The question names the members a block does not reach; one of them starts to
+    follow the group while the question is open."""
+    stand = scratch.live.name
+    name = scratch.user
+    await scratch.auto("create_group", {"name": scratch.group})
+    await scratch.call(
+        "create_user", {"users": [{"username": name, "group": scratch.group}]}
+    )
+    await scratch.call("update_user", {"usernames": [name], "deny": False})
+    assert (await scratch.user_record(name))["deny"]["inherited"] is False
+
+    async def handler(message, response_type, params, context):
+        sacli(stand, "--user", name, "--key", "prop_deny", "UserPropDel")
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    seen: list[str] = []
+    with pytest.raises(ToolError):
+        await scratch.call(
+            "block_group", {"names": [scratch.group]}, seen=seen, answer="no"
+        )
+    assert f"they set deny=false themselves: {name}" in seen[0]
+    async with Client(
+        scratch.live.mcp, mode=mode, elicitation_handler=handler
+    ) as client:
+        with pytest.raises(ToolError) as refused:
+            await client.call_tool("block_group", {"names": [scratch.group]})
+    assert str(refused.value) == MSG_CHANGED
+    assert (await scratch.user_record(name))["deny"]["inherited"] is True
+    assert (await scratch.group_record(scratch.group))["deny"]["value"] is False
+    assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
+
+
 async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> None:
     name = scratch.user
     created = await scratch.auto(
