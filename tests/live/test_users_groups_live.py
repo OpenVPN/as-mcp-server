@@ -12,6 +12,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from fastmcp import Client
+from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 
 from as_mcp_server.client import (
@@ -23,6 +25,7 @@ from as_mcp_server.texts import (
     MSG_AUTO_FRESH_GROUP,
     MSG_AUTO_LIMIT,
     MSG_CANCELLED,
+    MSG_CHANGED,
     MSG_IN_NO_GROUP,
     MSG_LOCKOUT,
     MSG_NO_MFA_TO_RESET,
@@ -37,9 +40,9 @@ from as_mcp_server.texts import (
 )
 from as_mcp_server.tools_users import NOTE_GROUP_LEFT, NOTE_NEW_GROUP
 from as_mcp_server.writes import NOTE_USERPROP_CACHE
-from tests.conftest import call_tool
+from tests.conftest import MODES, call_tool
 from tests.live.conftest import settings_for
-from tests.live.test_writes_live import Live
+from tests.live.test_writes_live import Live, sacli
 from tests.live.vpn_clients import VpnClient, for_the_stand, require_client_image
 
 SERVER_VALUES = {
@@ -157,6 +160,39 @@ async def scratch(stand, tmp_path: Path):
 
 def values(record: dict) -> dict:
     return {name: record[name]["value"] for name in SERVER_VALUES}
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("kind", ["user", "group"])
+async def test_a_server_default_changed_while_the_question_is_open_stops_a_create(
+    scratch, mode: str, kind: str
+) -> None:
+    """Security review MCP-04: `__DEFAULT__` gets administrator rights while the
+    administrator reads the question, which showed the new record without them."""
+    stand = scratch.live.name
+    default = ("--user", "__DEFAULT__", "--key", "prop_superuser")
+    if kind == "user":
+        tool, args = "create_user", {"users": [{"username": scratch.user}]}
+    else:
+        tool, args = "create_group", {"name": scratch.group}
+
+    async def handler(message, response_type, params, context):
+        sacli(stand, *default, "--value", "true", "UserPropPut")
+        fields = params.requested_schema.get("properties", {})
+        return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
+
+    try:
+        async with Client(
+            scratch.live.mcp, mode=mode, elicitation_handler=handler
+        ) as client:
+            with pytest.raises(ToolError) as refused:
+                await client.call_tool(tool, args)
+    finally:
+        sacli(stand, *default, "UserPropDel")
+    assert str(refused.value) == MSG_CHANGED
+    assert await scratch.user_record(scratch.user) is None
+    assert await scratch.group_record(scratch.group) is None
+    assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
 
 
 async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> None:

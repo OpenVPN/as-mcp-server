@@ -831,6 +831,34 @@ async def test_a_user_created_by_someone_else_during_the_prompt_is_not_overwritt
     assert server.sent(CREATE) == []
 
 
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize(
+    "tool, args",
+    [
+        ("create_user", {"users": [{"username": "dave"}]}),
+        ("create_group", {"name": "crew"}),
+    ],
+)
+async def test_a_server_default_that_changes_during_the_prompt_is_a_changed_state(
+    tmp_path: Path, mode: str, tool: str, args: dict[str, Any]
+) -> None:
+    # Security review MCP-04: the question showed admin false, the server default
+    # became true before the answer, and the new record was an administrator.
+    server = FakeServer(tmp_path)
+    seen: list[str] = []
+
+    def everyone_is_an_admin() -> None:
+        seen.append("asked")
+        server.server["admin"] = (True, "configuration")
+
+    with pytest.raises(ToolError) as error:
+        await approve_after(server, everyone_is_an_admin, tool, args, mode=mode)
+    assert seen == ["asked"]
+    assert str(error.value) == MSG_CHANGED and server.written() == []
+    (line,) = server.audit()
+    assert line["tool"] == tool and line["outcome"] == "refused_changed"
+
+
 # --- update_user ------------------------------------------------------------------
 
 

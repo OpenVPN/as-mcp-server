@@ -190,13 +190,15 @@ class FakeServer:
         return len([s for s in self.sessions if s["username"] == name])
 
 
-async def approve_after(server: FakeServer, change: Any, tool: str, args: dict) -> Any:
+async def approve_after(
+    server: FakeServer, change: Any, tool: str, args: dict, *, mode: str = "legacy"
+) -> Any:
     async def handler(message, response_type, params, context):
         change()
         fields = params.requested_schema.get("properties", {})
         return ElicitResult(action="accept", content=dict.fromkeys(fields, True))
 
-    async with Client(server.mcp, mode="legacy", elicitation_handler=handler) as client:
+    async with Client(server.mcp, mode=mode, elicitation_handler=handler) as client:
         return (await client.call_tool(tool, args)).structured_content
 
 

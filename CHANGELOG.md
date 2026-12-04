@@ -66,6 +66,12 @@ its group.
   the tool and holds no arguments. Before, it held the arguments as the client sent them, so
   a `login` call with a code left the code in `audit.jsonl`. Such a call for a tool the
   server does not have gets the protocol error as it is and leaves no line.
+- The values that a user or a group inherits from the server are part of what you approve,
+  for every write tool. They are read again right before the write; if one of them changed
+  while the question was open, nothing is written ("Changed on the server since the
+  preview; nothing was written."). Before, `create_user` and `create_group` showed
+  `admin: false`, and a server default changed to `true` in the meantime made the new
+  record an administrator.
 - `block_user` says in its description that `deny` alone refuses both new VPN connections
   and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
   3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.

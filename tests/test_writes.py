@@ -799,7 +799,8 @@ async def test_the_own_state_reads_every_page_and_a_failed_page_makes_values_unk
     assert set(own.users) == {"openvpn", "u0", "u1", "u2", "u3", "u4"}
     assert own.base["totp"] is False and own.base["auth_method"] == "local"
     offsets = [body_of(r)["offset"] for r in stand.router.sent(*USERS)]
-    assert offsets == [0, 2, 4]
+    # Once for the plan, once more right before the write.
+    assert offsets == [0, 2, 4, 0, 2, 4]
 
     broken = Stand(tmp_path / "broken", users=users, fail_users_from=2, mode="auto")
     assert outcomes(await broken.call(to(3, "a"))) == ["done"]
@@ -814,6 +815,28 @@ async def test_a_users_list_that_does_not_answer_at_all_refuses_the_write(
     with pytest.raises(ToolError, match="database is busy"):
         await stand.call(to(2, "a"))
     assert stand.op.applied == []
+
+
+async def test_a_users_list_that_fails_right_before_the_write_changes_nothing(
+    tmp_path: Path,
+) -> None:
+    stand = Stand(tmp_path)
+    (working,) = stand.router.routes[USERS]
+    listed: list[int] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "offset" in json.loads(request.content):
+            listed.append(1)
+            if len(listed) > 1:
+                return httpx.Response(500, json={"reason": "database is busy"})
+        return working(request)
+
+    stand.router.routes[USERS] = [answer]
+    with pytest.raises(ToolError, match="database is busy"):
+        await stand.call(to(2, "a"))
+    assert stand.op.applied == [] and len(listed) == 2
+    (line,) = stand.audit()
+    assert line["outcome"] == "failed" and "database is busy" in line["error"]
 
 
 @pytest.mark.parametrize("mode", ["prompt", "auto"])

@@ -585,8 +585,8 @@ async def run_write[Item](
         warnings,
         head_changes=getattr(op, "head_changes", None),
     )
-    befores = [row.before for row in rows]
-    decision = await ask(ctx, mode, text, binding(op.tool, args, befores))
+    shown = [[row.before for row in rows], own.base]
+    decision = await ask(ctx, mode, text, binding(op.tool, args, shown))
     if isinstance(decision, mcp_types.InputRequiredResult):
         return decision
     if decision is Decision.CANCELLED:
@@ -604,6 +604,12 @@ async def run_write[Item](
     # 7. Write, one item at a time, nobody else writing in between.
     try:
         async with deps.lock.hold(client.config.url):
+            try:
+                base = (await deps.own()).base
+            except ToolError as exc:
+                raise run.refuse(rows, "failed", str(exc)) from exc
+            if canonical(base) != canonical(own.base):
+                raise run.refuse(rows, "refused_changed", MSG_CHANGED)
             for index, (item, row) in enumerate(zip(items, rows, strict=True)):
                 try:
                     current = await op.read(client, item)
