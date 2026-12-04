@@ -232,6 +232,40 @@ def test_a_file_in_place_of_the_directory_is_an_error_not_a_crash(
     assert blocker.read_text() == "I am a file"
 
 
+def test_a_folder_another_server_creates_at_the_same_moment_is_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "output"
+    make = Path.mkdir
+
+    def second_to_arrive(self: Path, *args: object, **kwargs: object) -> None:
+        os.mkdir(self)  # the other server process got there first
+        make(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", second_to_arrive)
+    probe_output_dir(directory)
+    assert directory.is_dir() and list(directory.iterdir()) == []
+
+
+def test_a_folder_another_server_creates_right_after_the_first_look_is_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "output"
+    look = Path.is_dir
+    looked: list[Path] = []
+
+    def first_look_is_too_early(self: Path, **kwargs: object) -> bool:
+        if self == directory and not looked:
+            looked.append(self)
+            os.mkdir(self)  # the other server process creates it now
+            return False
+        return look(self, **kwargs)
+
+    monkeypatch.setattr(Path, "is_dir", first_look_is_too_early)
+    probe_output_dir(directory)
+    assert look(directory) and list(directory.iterdir()) == []
+
+
 @posix_only
 @not_root
 def test_a_write_that_fails_says_where_and_never_shows_the_secret(

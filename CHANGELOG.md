@@ -102,6 +102,12 @@ its group.
   question as Markdown, so a name can look different from the stored one (also in
   SECURITY.md); uv may run the server on Python 3.15 although it is not supported.
 
+### Fixed
+
+- Two servers that save their first file to the same new output folder at the same moment
+  no longer fail with `Cannot write to the output folder ...: File exists` or `it is not a
+  directory`. Nothing was created on Access Server in that case, and a second try worked.
+
 ## [0.2.0] - unreleased
 
 Not published on PyPI; its content ships in 0.3.0.

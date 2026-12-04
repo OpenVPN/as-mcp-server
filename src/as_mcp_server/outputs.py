@@ -46,9 +46,13 @@ def _ensure_directory(directory: Path) -> None:
     try:
         if directory.is_dir():
             return
-        if directory.exists():
-            raise _error(directory, "it is not a directory")
-        directory.mkdir(parents=True)
+        try:
+            directory.mkdir(parents=True)
+        except FileExistsError:
+            # Another server process may have created it at the same moment.
+            if directory.is_dir():
+                return
+            raise _error(directory, "it is not a directory") from None
         directory.chmod(0o700)
     except OSError as exc:
         raise _error(directory, exc.strerror or str(exc)) from exc
