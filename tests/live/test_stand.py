@@ -42,6 +42,17 @@ async def call(mcp, name: str, arguments: dict | None = None):
         return (await client.call_tool(name, arguments or {})).structured_content
 
 
+async def subscription_bundle(settings) -> str:
+    """The bundle as the server keeps it; empty when no subscription is loaded."""
+    client = ClientHolder(settings).get()
+    raw = await client.post(
+        "/helper/status-overview", {"names": ["subscription.bundle"]}
+    )
+    await client.aclose()
+    items = {item["name"]: item for item in raw["configuration_items"]["items"]}
+    return items["subscription.bundle"]["value"] or ""
+
+
 async def test_every_tool_answers_on_both_servers(stand) -> None:
     name, settings = stand
     mcp = build(settings)
@@ -60,8 +71,9 @@ async def test_every_tool_answers_on_both_servers(stand) -> None:
     assert items["host.name"]["value"]
     assert overview["configuration_items"]["total"] == len(items)
     license_info = await call(mcp, "get_license_info")
+    subscribed = bool(await subscription_bundle(settings))
     assert license_info["licensing_type"] == (
-        "subscription" if name == "as-latest" else "unlicensed"
+        "subscription" if subscribed else "unlicensed"
     )
     users = await call(mcp, "list_users")
     assert {"openvpn", "mfa-admin", "alice"} <= {p["name"] for p in users["profiles"]}
@@ -143,16 +155,18 @@ def test_the_check_command_reports_the_real_server(
 
 
 async def test_status_overview_never_returns_the_subscription_bundle(stand) -> None:
-    """3.2.2 runs on a trial subscription, so it has a bundle; 3.1.0 has none."""
-    name, settings = stand
+    """A server with a subscription has a bundle; 3.1.0 and a fresh 3.2.4 have none."""
+    _name, settings = stand
+    bundle = await subscription_bundle(settings)
     overview = await call(
         build(settings),
         "get_status_overview",
         {"config_names": ["subscription.bundle", "host.name"]},
     )
     items = {item["name"]: item for item in overview["configuration_items"]["items"]}
-    expected = REDACTED if name == "as-latest" else ""
-    assert items["subscription.bundle"]["value"] == expected
+    leaked = bool(bundle) and bundle in repr(overview)
+    assert not leaked
+    assert items["subscription.bundle"]["value"] == (REDACTED if bundle else "")
     assert items["host.name"]["value"]
 
 

@@ -6,8 +6,9 @@ Idempotent: objects that already exist are left alone. Needs the containers from
 dev/compose.yaml running and dev/.local/<stand>.env with the admin credentials.
 Users and the group are created through `docker exec <stand> sacli` (a group is a
 user record with type=group and group_declare=true); the ruleset and its rules, the
-connection profile of alice and the access list of the group go through the Web
-API. The MFA admin is set up by hand, see dev/README.md.
+connection profiles and the access lists go through the Web API. The probe network
+is taken out of the networks every VPN user reaches. The MFA admin is set up by
+hand, see dev/README.md.
 """
 
 from __future__ import annotations
@@ -116,6 +117,12 @@ ACCESS_ENTRIES = [
     ),
     _entry({"username": NON_LATIN_USER}, "access_to_ipv4", type="all_s2c_subnets"),
 ]
+# The live tests expect one autologin profile whose user record is gone.
+AUTOLOGIN_USER = "qa vpn test user"
+# The hosts of the probe network (dev/compose.yaml) must be reachable only through
+# an access rule.
+PROBE_NETWORK = "10.77.0.0/24"
+ROUTED = "vpn.server.routing.private_network."
 RADIUS_USER = "radius-admin"
 RADIUS_CONFIG = {
     "auth.radius.0.name": "dev-radius",
@@ -177,6 +184,26 @@ def configure_radius(stand: str, log: Callable[[str], None]) -> None:
         log("radius back end: present")
 
 
+def unroute_probe_network(stand: str, log: Callable[[str], None]) -> None:
+    """At its first start Access Server routes every network the container is on to
+    every VPN user, also the probe network when it was there from the start."""
+    current = json.loads(sacli(stand, "--pfilt", f"{ROUTED}%", "ConfigQuery") or "{}")
+    ordered = sorted(current, key=lambda key: int(key.removeprefix(ROUTED)))
+    kept = [current[key] for key in ordered if current[key] != PROBE_NETWORK]
+    if len(kept) == len(current):
+        log(f"probe network {PROBE_NETWORK}: not routed to every user")
+        return
+    for key in ordered:
+        sacli(stand, "--key", key, "ConfigDel")
+    for index, network in enumerate(kept):
+        sacli(stand, "--key", f"{ROUTED}{index}", "--value", network, "ConfigPut")
+    sacli(stand, "start")
+    log(
+        f"probe network {PROBE_NETWORK}: taken out of the networks of every user, "
+        "services restarted"
+    )
+
+
 def user_prop(stand: str, user: str, key: str, value: str) -> None:
     subprocess.run(
         [
@@ -228,6 +255,7 @@ async def seed(stand: str) -> None:
     def log(message: str) -> None:
         print(f"[{stand}] {message}")
 
+    unroute_probe_network(stand, log)
     configure_radius(stand, log)
     await wait_for_api(base)
     async with httpx.AsyncClient(
@@ -356,6 +384,25 @@ async def seed(stand: str) -> None:
                 created.raise_for_status()
                 log(f"connection profile of {user} ({comment!r}): created")
             log(f"connection profiles of {user}: {len(comments)} present")
+        if any(
+            p["username"] == AUTOLOGIN_USER and p["profile_type"] == "autologin"
+            for p in held
+        ):
+            log(f"autologin profile of {AUTOLOGIN_USER!r}: present")
+        else:
+            user_prop(stand, AUTOLOGIN_USER, "type", "user_connect")
+            user_prop(stand, AUTOLOGIN_USER, "prop_autologin", "true")
+            created = await http.post(
+                "/profiles/create",
+                json={"username": AUTOLOGIN_USER, "profile_type": "autologin"},
+                headers=headers,
+            )
+            created.raise_for_status()
+            sacli(stand, "--user", AUTOLOGIN_USER, "UserPropDelAll")
+            log(
+                f"autologin profile of {AUTOLOGIN_USER!r}: created; the user record "
+                "is removed again and the profile stays"
+            )
 
         for owner, key, value in SACLI_PROPS:
             props = json.loads(sacli(stand, "--user", owner, "UserPropGet"))

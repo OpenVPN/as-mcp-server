@@ -24,9 +24,12 @@ containers are wiped: `OPENVPN_AS_URL`, `OPENVPN_AS_USER`, `OPENVPN_AS_PASSWORD`
 `OPENVPN_AS_INSECURE=true` per file.
 
 Users on both servers: `openvpn` (admin), `mfa-admin` (admin, TOTP required), `radius-admin`
-(admin, `user_auth_type=radius`, PIN challenge from FreeRADIUS), `alice` (plain, group `staff`). `bob` (plain, group `contractors`, has a password in `dev/.local/non-admin.env`, used to see what a non-administrator gets) and `жанна` (plain, group `contractors`, a non-Latin name). Connection profiles: alice 1, bob 4, жанна 1, plus one autologin profile of `qa vpn test user` (left from the VPN client test below; the profile stays when the user record is gone). Access lists hold one entry of every shape the API returns; group `contractors` also has an IPv6 access list, written with `sacli` because the API refuses it, and the API does not return it. Access ruleset "Staff web" (id 1 on a freshly seeded stand) belongs to group `staff` and holds two
-domain-routing rules. 3.2.4 runs on a trial subscription (`license/info` reports
-`subscription`); 3.1.0 is unlicensed on purpose.
+(admin, `user_auth_type=radius`, PIN challenge from FreeRADIUS), `alice` (plain, group `staff`). `bob` (plain, group `contractors`, has a password in `dev/.local/non-admin.env`, used to see what a non-administrator gets) and `жанна` (plain, group `contractors`, a non-Latin name). Connection profiles: alice 1, bob 4, жанна 1, plus one autologin profile of `qa vpn test user`, a user with no record (the seed script creates the user and the profile and deletes the user again; the profile stays). Access lists hold one entry of every shape the API returns; group `contractors` also has an IPv6 access list, written with `sacli` because the API refuses it, and the API does not return it. Access ruleset "Staff web" (id 1 on a freshly seeded stand) belongs to group `staff` and holds two
+domain-routing rules. A fresh stand is unlicensed on both servers (`license/info` reports
+`unlicensed`, two VPN connections). The live tests read from the server whether a
+subscription is loaded and expect the answers of that state, so they pass with and
+without one. To see the subscription answers, load a key of your own:
+`docker exec as-latest sacli --value <subscription key> LoadSubscription`.
 
 Lockout: five wrong passwords or MFA codes lock a user for 15 minutes. Clear it with
 `docker exec as-latest sacli stop && docker exec as-latest sacli start`.
@@ -79,7 +82,7 @@ logs grow with every API login. `list_access_rules` replaces the original plan's
 | `get_server_info` | "Which Access Server version and OS is this?" | `3.2.4` / `f3c295a7` / `Ubuntu 26.04.1 LTS` on 943; `3.1.0` / `e22fe316` / `Ubuntu 24.04.4 LTS` on 944. |
 | `get_active_vpn_connections` | "Who is connected to the VPN right now?" | `vpn_clients: []` (nobody), `vpn_daemons` with 20 entries. With a client connected (below): one entry with `username` and `common_name`; a name with spaces comes back withheld in both. |
 | `get_log_reports` | "Show the last 5 log records." / "Which logins failed in the last 7 days?" / "Log records of user openvpn." | 5 records and `total` around 160 (943) / 140 (944); with `errors_only` `total` around 25, `error` values such as `challenge` (MFA challenges) and failed logins; the username filter narrows to that user. |
-| `get_license_info` | "What license does the server have?" | 943: `subscription`, `state: SUBSCRIPTION_OK`, `max_cc: 10`, `cc_limit: 10`, `name: Subscription 1`; 944: `unlicensed`, `current_cc: 0`, `max_cc: 2`. |
+| `get_license_info` | "What license does the server have?" | Without a subscription (a fresh stand): `unlicensed`, `current_cc: 0`, `max_cc: 2`. With one loaded: `subscription`, `state: SUBSCRIPTION_OK`, `name`, and the `max_cc` and `cc_limit` of that subscription. |
 | `list_users` | "List all users." / "Only administrators." / "Users in group staff." / "Find users alice and nobody." | `total: 6`: `alice`, `bob`, `mfa-admin`, `openvpn`, `radius-admin`, `жанна`, `totp_secret` of mfa-admin is `"<redacted>"`; admins: `mfa-admin`, `openvpn`, `radius-admin` (`auth_method: radius`); group staff: `mfa-admin`, `alice`; explicit names: only `alice` (unknown names are silently absent). |
 | `list_groups` | "Which groups exist and who is in them?" | `contractors` with `member_count: 2` (`bob`, `жанна`) and `staff` with `member_count: 2` (`mfa-admin`, `alice`). |
 | `get_default_user` | "What does every user inherit by default?" | the `__DEFAULT__` profile with 11 properties (`deny`, `autologin`, `reroute_gw`, ...). |
@@ -136,7 +139,7 @@ connected. `prop_reroute_gw` on the user does not switch this off (tried `false`
 the VPN port has to be published too.
 
 The stand allows two VPN connections at
-a time (3.1.0 is unlicensed, 3.2.4 runs a trial), so stop a client with `docker stop`, not
+a time (the limit of an unlicensed server), so stop a client with `docker stop`, not
 `docker kill`: a killed client stays in `/vpn/status` and keeps its slot until the server
 times it out.
 
@@ -150,8 +153,10 @@ hosts that nothing else can reach:
 | `probe-t1` | `10.77.0.10` | `t1.mcpprobe.test` |
 | `probe-t2` | `10.77.0.11` | `t2.mcpprobe.test` |
 
-Each answers ping and HTTP on ports 8080 and 8081. `vpn.server.routing.private_network.0`
-(172.21.0.0/16) does not cover 10.77, so a VPN user reaches them only through an access rule.
+Each answers ping and HTTP on ports 8080 and 8081. At its first start Access Server puts
+every network of its container into `vpn.server.routing.private_network.*`, the networks
+every VPN user reaches. The seed script takes 10.77.0.0/24 out again and restarts the
+services, so a VPN user reaches the two hosts only through an access rule.
 The names resolve through the DNS of the VPN, `172.27.224.1`: Access Server sends that DNS
 traffic to its own DNS proxy, which asks Docker's resolver.
 
@@ -354,7 +359,9 @@ password and PIN are dev-stand constants written in `dev/radius/default` and mir
 which the live RADIUS test reads. Wrong PINs count toward the same five-failure lockout as
 wrong passwords, and so does answering a challenge the server has already forgotten.
 
-The script is idempotent and prints what it created or found. It creates the group and
+The script is idempotent and prints what it created or found. It also takes the probe
+network out of the networks every VPN user reaches (see "The probe network") and creates
+the autologin profile of `qa vpn test user`. It creates the group and
 the users through `docker exec <stand> sacli ... UserPropPut` (a group is a user record
 with `type=group` and `group_declare=true`; membership is `conn_group=staff`) and the
 ruleset and rules through the Web API with the admin credentials from
