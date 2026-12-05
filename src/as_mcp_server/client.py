@@ -6,9 +6,11 @@ tokens expire after 10 minutes and renew for 4 hours by default
 JavaScript-style date, so both are parsed);
 an MFA challenge is a 401 whose body carries `challenge_context` (at the top level as
 measured, or nested under `MFAChallenge` as documented), while a 401 without it is a
-refusal (a SAML-bound account, measured 2026-09-21) and never a challenge; passing
-`totp` in the first login call crashes the server (500), so the challenge/response
-endpoint is used; `users/list` returns `totp_secret` in clear text, hence `redact()`.
+refusal (a SAML-bound account, measured 2026-09-21) and never a challenge; `totp` in
+the first login call signs in only with a correct code nobody used yet, and a wrong or
+used code gets a bare 500 (measured 2026-12-05 on 3.1.0 and 3.2.4), so the
+challenge/response endpoint is used; `users/list` returns `totp_secret` in clear text,
+hence `redact()`.
 Every failure is raised as a ToolError whose text tells the agent what happened and what
 to do next.
 """
