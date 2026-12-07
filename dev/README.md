@@ -365,6 +365,17 @@ lists and disconnects only its own VPN sessions, so this stand is what the clust
 
        docker exec as-c1 sacli --user openvpn --new_pass '<admin password>' SetLocalPassword
 
+6. For the live tests of the cluster (`tests/live/test_cluster_live.py`) add the admin of
+   node 1 to `dev/.local/cluster.env`:
+
+       OPENVPN_AS_URL=https://localhost:945
+       OPENVPN_AS_USER=openvpn
+       OPENVPN_AS_PASSWORD=<admin password>
+
+   `make live` then runs them too: the server signs in to node 1 and a VPN client connects
+   to node 2. Without the two nodes or these lines the tests are skipped. The test that
+   stops node 2 runs with `make live-slow`.
+
 The Admin UI and Web API of node 1 are on `https://localhost:945`, of node 2 on
 `https://localhost:946`. Point as-mcp-server at one of them. To have a session on the other
 node, connect a VPN client as in the section above, with a profile from `as-c2` and the

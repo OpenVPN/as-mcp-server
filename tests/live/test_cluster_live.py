@@ -1,0 +1,157 @@
+"""The cluster of two nodes from dev/compose.yaml (profile `cluster`, dev/README.md).
+The server signs in to node 1 and the VPN client connects to node 2, so every test
+fails when the server asks only its own node.
+
+Skipped unless both nodes run and dev/.local/cluster.env names the admin of node 1."""
+
+from __future__ import annotations
+
+import asyncio
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+from fastmcp.exceptions import ToolError
+
+from as_mcp_server.texts import MSG_NO_SUCH_NODE, MSG_NODE_DOWN, MSG_NODE_NEEDED
+from tests.conftest import call_tool
+from tests.live.conftest import LOCAL, read_env_file, settings_for
+from tests.live.test_writes_live import Connected, Live, sacli
+from tests.live.vpn_clients import docker, for_the_stand, require_client_image
+
+NODE_1, NODE_2 = "as-c1", "as-c2"
+USER = "live-cluster-user"
+ENV = "cluster.env"
+
+
+def require_cluster() -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("docker is needed for the cluster stand")
+    for node in (NODE_1, NODE_2):
+        state = docker("inspect", "-f", "{{.State.Running}}", node)
+        if state.stdout.strip() != "true":
+            pytest.skip(f"the cluster stand is not running ({node}); see dev/README.md")
+    env = LOCAL / ENV
+    if not env.exists() or "OPENVPN_AS_URL" not in read_env_file(env):
+        pytest.skip(f"dev/.local/{ENV} has no OPENVPN_AS_URL; see dev/README.md")
+
+
+class OnNode2(Connected):
+    async def sessions(self) -> list[dict]:
+        status = await self.live.call("get_active_vpn_connections")
+        return [s for s in status["vpn_clients"] if s["username"] == USER]
+
+
+@pytest.fixture
+async def cluster(tmp_path: Path):
+    """A throwaway user of the cluster with an autologin profile that connects to
+    node 2; the user and its profiles are gone afterwards."""
+    require_cluster()
+    require_client_image()
+    live = Live(NODE_1, settings_for(ENV, tmp_path), tmp_path)
+    for key, value in (("type", "user_connect"), ("prop_autologin", "true")):
+        sacli(NODE_1, "--user", USER, "--key", key, "--value", value, "UserPropPut")
+    user: OnNode2 | None = None
+    try:
+        made = await live.call(
+            "create_connection_profile",
+            {"usernames": [USER], "profile_type": "autologin"},
+        )
+        profile = for_the_stand(Path(made["items"][0]["path"]), NODE_2, tmp_path)
+        user = OnNode2(live, profile)
+        yield user
+    finally:
+        if user is not None:
+            for client in user.clients:
+                client.stop()
+            for _ in range(40):
+                if not await user.sessions():
+                    break
+                await asyncio.sleep(0.5)
+        if await live.profiles(USER):
+            await live.call("delete_connection_profiles", {"username": USER})
+        sacli(NODE_1, "--user", USER, "UserPropDelAll")
+
+
+async def test_the_list_shows_a_client_of_the_other_node_with_its_node(cluster) -> None:
+    await cluster.connect()
+    (session,) = await cluster.sessions()
+    assert session["node"] == NODE_2
+    status = await cluster.live.call("get_active_vpn_connections")
+    assert "nodes_not_answering" not in status
+
+
+async def test_block_user_ends_a_session_on_the_other_node(cluster) -> None:
+    live = cluster.live
+    client = await cluster.connect()
+    seen: list[str] = []
+    result = await live.call("block_user", {"usernames": [USER]}, seen=seen)
+    (item,) = result["items"]
+    assert item["outcome"] == "done" and item["disconnected"] == 1
+    assert "disconnects 1 active session(s)" in seen[0]
+    assert client.wait_exited(), client.log()[-600:]
+    assert await cluster.sessions() == []
+
+
+async def test_disconnect_by_username_ends_a_session_on_the_other_node(cluster) -> None:
+    client = await cluster.connect()
+    result = await cluster.live.call("disconnect_vpn_sessions", {"usernames": [USER]})
+    (item,) = result["items"]
+    assert item["outcome"] == "done" and item["disconnected"] == 1
+    assert client.wait_exited(), client.log()[-600:]
+    assert await cluster.sessions() == []
+
+
+async def test_a_single_session_needs_the_right_node(cluster) -> None:
+    live = cluster.live
+    client = await cluster.connect()
+    (session,) = await cluster.sessions()
+    target = {"daemon_id": session["daemon_id"], "client_id": session["client_id"]}
+    with pytest.raises(ToolError) as no_node:
+        await call_tool(live.auto, "disconnect_vpn_sessions", {"sessions": [target]})
+    assert str(no_node.value) == MSG_NODE_NEEDED
+    with pytest.raises(ToolError) as unknown:
+        await call_tool(
+            live.auto,
+            "disconnect_vpn_sessions",
+            {"sessions": [target | {"node": "no-such-node"}]},
+        )
+    assert str(unknown.value) == MSG_NO_SUCH_NODE.format(node="no-such-node")
+    assert client.running() and len(await cluster.sessions()) == 1
+
+    result = await call_tool(
+        live.auto,
+        "disconnect_vpn_sessions",
+        {"sessions": [target | {"node": NODE_2}]},
+    )
+    (item,) = result["items"]
+    assert item["outcome"] == "done"
+    assert item["target"].endswith(f"on {NODE_2}")
+    assert client.wait_exited(), client.log()[-600:]
+    assert await cluster.sessions() == []
+
+
+@pytest.mark.slow
+async def test_a_stopped_node_is_named_and_the_block_is_saved(cluster) -> None:
+    live = cluster.live
+    docker("stop", "-t", "10", NODE_2, check=True)
+    try:
+        status = await live.call("get_active_vpn_connections")
+        assert status["nodes_not_answering"] == [NODE_2]
+        result = await live.call("block_user", {"usernames": [USER]})
+        (item,) = result["items"]
+        assert item["outcome"] == "partial"
+        assert MSG_NODE_DOWN.format(node=NODE_2) in item["detail"]
+        (user,) = (await live.call("list_users", {"usernames": [USER]}))["profiles"]
+        assert user["deny"]["value"] is True
+    finally:
+        docker("start", NODE_2, check=True)
+        end = time.monotonic() + 180
+        while time.monotonic() < end:
+            status = await live.call("get_active_vpn_connections")
+            if "nodes_not_answering" not in status:
+                break
+            await asyncio.sleep(3)
+        else:
+            raise AssertionError(f"{NODE_2} did not come back")
