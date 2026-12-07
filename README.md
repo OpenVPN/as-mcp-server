@@ -176,7 +176,7 @@ The tools that change the server are listed under [Write mode](#write-mode).
 | `get_status_overview` | One-call health check: version, EULA, DCO, chosen config values | `config_names` (optional) |
 | `get_server_status` | Internal services and auth modules, last restart | - |
 | `get_server_info` | Version, build, OS, architecture, hostname | - |
-| `get_active_vpn_connections` | Connected clients and daemons | - |
+| `get_active_vpn_connections` | Connected clients and daemons; in a cluster, of every node | - |
 | `get_log_reports` | Connection / authentication log with filters | `page_size`, `offset`, `username`, `since`, `until`, `errors_only`, `active_only`, `search`, `order_by`, `sort` |
 | `get_license_info` | License type, concurrent connections, subscription state | - |
 | `list_users` | Users and their properties (MFA secrets redacted) | `page_size`, `offset`, `name_contains`, `group`, `admins_only`, `autologin_only`, `usernames`, `order_by`, `sort` |
@@ -208,7 +208,7 @@ Off by default. With `OPENVPN_AS_WRITE_TOOLS=true` the server registers twenty-o
 | `delete_connection_profiles` | Delete profiles by serial, or every profile of one user | `serials` or `username` |
 | `block_user` | Set `deny`, disconnect the user's sessions, check that none is left | `usernames` |
 | `block_group` | Set `deny` on groups, disconnect the members it blocks | `names` |
-| `disconnect_vpn_sessions` | Disconnect every session of users, or single sessions; does not block | `usernames` or `sessions`, `reason` |
+| `disconnect_vpn_sessions` | Disconnect every session of users, or single sessions (in a cluster a session needs its `node`); does not block | `usernames` or `sessions`, `reason` |
 | `create_support_report` | Save the Access Server support report to a local file (a read; no approval) | - |
 | `create_user` | Create users; an optional generated password goes to a local file | `users`: `username`, `group`, `admin`, `auth_method`, `deny`, `generate_password` |
 | `update_user` | One change for a list of users; move to a group or out of it; reset fields to the inherited value | `usernames`, `deny`, `deny_web`, `admin`, `autologin`, `auth_method`, `group`, `remove_from_all_groups`, `totp`, `allow_password_change`, `allow_generate_profiles`, `reroute_gw`, `reset_to_inherited` |
@@ -571,6 +571,26 @@ it `user_auth_type`), and the built-in `openvpn` administrator uses `local`.
   first run with another `--python`, the system may ask once whether the new binary may read
   it.
 - See `SECURITY.md` for reporting.
+
+## Clusters
+
+A cluster node lists and disconnects only its own VPN clients, so the server asks every node
+through the one it is signed in to (measured on a cluster of two 3.2.4 nodes).
+
+- `get_active_vpn_connections` returns the clients of every node, each with `node`. A node
+  that did not answer is named in `nodes_not_answering`: its clients are missing from the
+  list, they are not disconnected.
+- `block_user`, `block_group`, `delete_user` and `disconnect_vpn_sessions` end the sessions
+  on every node. When a node does not answer, the result is partial and names the node: the
+  block or delete is saved, a session on that node may still be connected. Repeat the call
+  when the node is back.
+- `disconnect_vpn_sessions` with a single session needs `node` next to `daemon_id` and
+  `client_id`: copy all three from `get_active_vpn_connections`.
+- `warm_restart` restarts only the node the server is signed in to. A new group refuses its
+  members until every node had a warm restart, so restart the other nodes too: point the
+  server at each node in turn.
+
+On a server that is in no cluster nothing changes.
 
 ## Compatibility
 

@@ -43,6 +43,14 @@ its group.
 - Automatic approval mode refuses the access tools and the two resets. The account the
   server signs in with cannot get a password or MFA reset or be taken out of its group.
 - `create_support_report` writes one audit line per report (`applied` or `failed`).
+- Clusters: a node lists and disconnects only its own VPN clients, so the server now asks
+  every node through the one it is signed in to. `get_active_vpn_connections` returns the
+  clients of every node, each with `node`, and names a node that did not answer in
+  `nodes_not_answering`. `block_user`, `block_group`, `delete_user` and
+  `disconnect_vpn_sessions` end the sessions on every node; when a node does not answer the
+  result is partial and names it. A single session in `disconnect_vpn_sessions` takes
+  `node`, required in a cluster. `warm_restart` still restarts only the node the server is
+  signed in to. A server that is in no cluster behaves as before.
 
 ### Changed
 - An app that cannot show the approval question (Claude Desktop) is no longer told to set
