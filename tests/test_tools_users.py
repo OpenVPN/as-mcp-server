@@ -2569,14 +2569,16 @@ async def test_a_user_name_is_refused_as_a_group(tmp_path: Path) -> None:
     assert server.written() == []
 
 
-# --- update_user(remove_from_group=true) ------------------------------------------
+# --- update_user(remove_from_all_groups=true) -------------------------------------
 
 
-async def test_remove_from_group_sends_group_null(tmp_path: Path) -> None:
+async def test_remove_from_all_groups_sends_group_null(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     seen: list[str] = []
     result = await server.call(
-        "update_user", {"usernames": ["alice"], "remove_from_group": True}, seen=seen
+        "update_user",
+        {"usernames": ["alice"], "remove_from_all_groups": True},
+        seen=seen,
     )
     item = only(result)
     assert item["outcome"] == "done", item
@@ -2590,35 +2592,35 @@ async def test_remove_from_group_sends_group_null(tmp_path: Path) -> None:
     assert result["notes"] == [f"{NOTE_USERPROP_CACHE} {NOTE_GROUP_LEFT}"]
 
 
-async def test_remove_from_group_goes_with_other_fields(tmp_path: Path) -> None:
+async def test_remove_from_all_groups_goes_with_other_fields(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     await server.call(
         "update_user",
-        {"usernames": ["alice"], "remove_from_group": True, "deny_web": True},
+        {"usernames": ["alice"], "remove_from_all_groups": True, "deny_web": True},
     )
     assert server.sent(SET) == [[{"name": "alice", "deny_web": True, "group": None}]]
 
 
-async def test_remove_from_group_and_group_together_are_refused(
+async def test_remove_from_all_groups_and_group_together_are_refused(
     tmp_path: Path,
 ) -> None:
     server = FakeServer(tmp_path)
     with pytest.raises(ToolError) as error:
         await server.call(
             "update_user",
-            {"usernames": ["alice"], "remove_from_group": True, "group": "admins"},
+            {"usernames": ["alice"], "remove_from_all_groups": True, "group": "admins"},
         )
     assert str(error.value) == MSG_GROUP_AND_REMOVE
     assert server.written() == []
 
 
-async def test_remove_from_group_false_is_refused(tmp_path: Path) -> None:
+async def test_remove_from_all_groups_false_is_refused(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     with pytest.raises(ToolError) as error:
         await server.call(
-            "update_user", {"usernames": ["alice"], "remove_from_group": False}
+            "update_user", {"usernames": ["alice"], "remove_from_all_groups": False}
         )
-    assert str(error.value) == "Refused: remove_from_group takes only true."
+    assert str(error.value) == "Refused: remove_from_all_groups takes only true."
     assert server.written() == []
 
 
@@ -2629,7 +2631,7 @@ async def test_taking_the_own_account_out_of_its_group_is_refused(
     server.users["openvpn"]["group"] = "staff"
     with pytest.raises(ToolError) as error:
         await server.call(
-            "update_user", {"usernames": ["openvpn"], "remove_from_group": True}
+            "update_user", {"usernames": ["openvpn"], "remove_from_all_groups": True}
         )
     assert str(error.value) == MSG_LOCKOUT.format(name="openvpn")
     assert server.written() == []
@@ -2643,7 +2645,7 @@ async def test_leaving_a_group_that_gave_mfa_is_refused_in_automatic_mode(
     with pytest.raises(ToolError) as error:
         await server.call(
             "update_user",
-            {"usernames": ["dave"], "remove_from_group": True},
+            {"usernames": ["dave"], "remove_from_all_groups": True},
             answer="none",
         )
     assert str(error.value) == MSG_AUTO_LIMIT.format(
@@ -2657,7 +2659,9 @@ async def test_a_connected_user_is_warned_to_reconnect(tmp_path: Path) -> None:
     server.connect("alice")
     seen: list[str] = []
     result = await server.call(
-        "update_user", {"usernames": ["alice"], "remove_from_group": True}, seen=seen
+        "update_user",
+        {"usernames": ["alice"], "remove_from_all_groups": True},
+        seen=seen,
     )
     line = WARN_RECONNECT.format(name="alice")
     assert only(result)["warnings"] == [line]
@@ -2670,7 +2674,7 @@ async def test_a_connected_user_is_warned_to_reconnect(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("user", "change"),
     [
-        ("alice", {"remove_from_group": True}),
+        ("alice", {"remove_from_all_groups": True}),
         ("alice", {"group": "admins"}),
         ("bob", {"group": "staff"}),
     ],
@@ -2695,7 +2699,7 @@ async def test_an_access_list_of_the_group_alone_needs_no_restart(
     server = FakeServer(tmp_path)
     server.access["staff"] = ["1.1.1.1/32"]
     result = await server.call(
-        "update_user", {"usernames": ["alice"], "remove_from_group": True}
+        "update_user", {"usernames": ["alice"], "remove_from_all_groups": True}
     )
     assert "warnings" not in only(result)
 
@@ -2707,7 +2711,7 @@ async def test_a_connected_user_with_its_own_access_list_is_told_to_restart(
     server.access["alice"] = ["1.1.1.1/32"]
     server.connect("alice")
     result = await server.call(
-        "update_user", {"usernames": ["alice"], "remove_from_group": True}
+        "update_user", {"usernames": ["alice"], "remove_from_all_groups": True}
     )
     assert only(result)["warnings"] == [WARN_ACCESS_LIST_POOL.format(name="alice")]
 
@@ -2731,7 +2735,9 @@ async def test_leaving_a_blocking_group_unblocks_and_a_blocking_server_value_war
     server.users["dave"] = {"own": {}, "group": "blocked"}
     seen: list[str] = []
     await server.call(
-        "update_user", {"usernames": ["dave"], "remove_from_group": True}, seen=seen
+        "update_user",
+        {"usernames": ["dave"], "remove_from_all_groups": True},
+        seen=seen,
     )
     assert "    deny: true -> false" in seen[0].splitlines()
 
@@ -2740,7 +2746,7 @@ async def test_a_user_in_no_group_is_refused(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     with pytest.raises(ToolError) as error:
         await server.call(
-            "update_user", {"usernames": ["bob"], "remove_from_group": True}
+            "update_user", {"usernames": ["bob"], "remove_from_all_groups": True}
         )
     assert str(error.value) == MSG_IN_NO_GROUP.format(name="bob")
     assert server.written() == []

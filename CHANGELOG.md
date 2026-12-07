@@ -35,7 +35,7 @@ its group.
 - `reset_user_mfa`: the user sets up MFA again at the next sign-in; the new secret that
   Access Server returns is dropped. A name without a user record is refused before the
   request, because Access Server would create a record for it.
-- `update_user(remove_from_group=true)`: takes users out of their group; the server values
+- `update_user(remove_from_all_groups=true)`: leaves users in no group at all; the server values
   apply from the next VPN connection.
 - Automatic approval mode refuses every delete of a user, a group or connection profiles
   (`delete_user`, `delete_group`, `delete_connection_profiles`): a delete cannot be taken

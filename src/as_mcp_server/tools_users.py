@@ -1540,8 +1540,8 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "autologin on are refused in automatic approval mode. A false writes "
             "the user's own false, which then overrides the group and the server; "
             "to make a user follow the group or the server again use "
-            "reset_to_inherited. remove_from_group=true takes the users out of "
-            "their group: they get the server values. A call with deny=true is "
+            "reset_to_inherited. remove_from_all_groups=true leaves the users in no "
+            "group at all: they get the server values. A call with deny=true is "
             "not run at all: call block_user, then update_user for the other "
             "fields. A new password comes from reset_user_password, a new MFA "
             "set-up from reset_user_mfa. This tool cannot clear a failed-login "
@@ -1581,7 +1581,7 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             Field(
                 description=(
                     "Exact name of an existing group to move the users into. Omit "
-                    "to leave the group as it is; remove_from_group takes a user "
+                    "to leave the group as it is; remove_from_all_groups takes a user "
                     "out of its group. A group created since the last Access "
                     "Server restart refuses the VPN connections of its members."
                 ),
@@ -1594,11 +1594,12 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
         allow_generate_profiles: AllowGenerateProfiles = None,
         reroute_gw: RerouteGwParam = None,
         reset_to_inherited: Reset = None,
-        remove_from_group: Annotated[
+        remove_from_all_groups: Annotated[
             bool | None,
             Field(
                 description=(
-                    "true takes the users out of their group, so the server "
+                    "true leaves the users in no group at all (Access Server "
+                    "keeps at most one group per user), so the server "
                     "values apply; a running VPN session keeps the group's values "
                     "until it ends. Only true is accepted; not with group."
                 )
@@ -1607,9 +1608,9 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
     ) -> Any:
         if deny is True:
             raise ToolError(MSG_USE_BLOCK)
-        if remove_from_group is False:
-            raise ToolError("Refused: remove_from_group takes only true.")
-        if remove_from_group and group is not None:
+        if remove_from_all_groups is False:
+            raise ToolError("Refused: remove_from_all_groups takes only true.")
+        if remove_from_all_groups and group is not None:
             raise ToolError(MSG_GROUP_AND_REMOVE)
         changes, reset = _changes(
             reset_to_inherited,
@@ -1623,7 +1624,7 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             allow_generate_profiles=allow_generate_profiles,
             reroute_gw=reroute_gw,
         )
-        remove = remove_from_group is True
+        remove = remove_from_all_groups is True
         if not changes and not reset and group is None and not remove:
             raise ToolError(MSG_NOTHING_TO_CHANGE)
         args = {
@@ -1631,7 +1632,7 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             **changes,
             "group": group,
             "reset_to_inherited": list(reset),
-            "remove_from_group": remove,
+            "remove_from_all_groups": remove,
         }
         op = _UpdateUser(
             changes=changes, group=group, reset=reset, remove=remove, fresh=deps.fresh

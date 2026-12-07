@@ -171,7 +171,7 @@ WARN_RULE_HIDDEN = (
 MSG_NO_ACCESS_CHANGE = (
     "Refused: nothing to change. Give at least one entry to add or to remove."
 )
-MSG_GROUP_AND_REMOVE = "Refused: give group or remove_from_group, not both."
+MSG_GROUP_AND_REMOVE = "Refused: give group or remove_from_all_groups, not both."
 MSG_IN_NO_GROUP = "Refused: {name} is in no group."
 MSG_NO_MFA_TO_RESET = (
     "Refused: {name} has not set up MFA, so there is nothing to reset."

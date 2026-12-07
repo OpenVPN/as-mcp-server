@@ -714,7 +714,7 @@ async def test_two_groups_in_one_call_each_disconnect_their_own_members(
     assert await scratch.sessions(second_user) == []
 
 
-async def test_remove_from_group_leaves_the_user_in_no_group(scratch) -> None:
+async def test_remove_from_all_groups_leaves_the_user_in_no_group(scratch) -> None:
     require_client_image()
     name, group = scratch.user, scratch.group
     await scratch.call("create_user", {"users": [{"username": name}]})
@@ -726,7 +726,7 @@ async def test_remove_from_group_leaves_the_user_in_no_group(scratch) -> None:
 
     seen: list[str] = []
     result = await scratch.call(
-        "update_user", {"usernames": [name], "remove_from_group": True}, seen=seen
+        "update_user", {"usernames": [name], "remove_from_all_groups": True}, seen=seen
     )
     (item,) = result["items"]
     assert item["outcome"] == "done", item
@@ -740,7 +740,7 @@ async def test_remove_from_group_leaves_the_user_in_no_group(scratch) -> None:
 
     with pytest.raises(ToolError) as error:
         await scratch.call(
-            "update_user", {"usernames": [name], "remove_from_group": True}
+            "update_user", {"usernames": [name], "remove_from_all_groups": True}
         )
     assert str(error.value) == MSG_IN_NO_GROUP.format(name=name)
 
@@ -760,7 +760,7 @@ async def test_a_group_change_of_a_user_with_its_own_access_list_warns(scratch) 
     )
 
     result = await scratch.call(
-        "update_user", {"usernames": [name, other], "remove_from_group": True}
+        "update_user", {"usernames": [name, other], "remove_from_all_groups": True}
     )
     mine, theirs = result["items"]
     assert mine["outcome"] == theirs["outcome"] == "done", result

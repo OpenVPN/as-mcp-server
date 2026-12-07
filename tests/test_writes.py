@@ -1182,7 +1182,7 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "again."
     )
     assert texts.MSG_GROUP_AND_REMOVE == (
-        "Refused: give group or remove_from_group, not both."
+        "Refused: give group or remove_from_all_groups, not both."
     )
     assert texts.MSG_IN_NO_GROUP == "Refused: {name} is in no group."
     assert texts.MSG_NO_ACCESS_CHANGE == (

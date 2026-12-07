@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("clean_env")
 
 ADDED_READ_TOOLS = ["list_access_lists", "list_connection_profiles"]
 CHANGED_WRITE_TOOLS: dict[str, list[str]] = {
-    "update_user": ["remove_from_group"],
+    "update_user": ["remove_from_all_groups"],
     "update_group": [],
     "warm_restart": [],
     "block_user": [],

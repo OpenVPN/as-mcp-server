@@ -211,7 +211,7 @@ Off by default. With `OPENVPN_AS_WRITE_TOOLS=true` the server registers twenty-o
 | `disconnect_vpn_sessions` | Disconnect every session of users, or single sessions; does not block | `usernames` or `sessions`, `reason` |
 | `create_support_report` | Save the Access Server support report to a local file (a read; no approval) | - |
 | `create_user` | Create users; an optional generated password goes to a local file | `users`: `username`, `group`, `admin`, `auth_method`, `deny`, `generate_password` |
-| `update_user` | One change for a list of users; move to a group or out of it; reset fields to the inherited value | `usernames`, `deny`, `deny_web`, `admin`, `autologin`, `auth_method`, `group`, `remove_from_group`, `totp`, `allow_password_change`, `allow_generate_profiles`, `reroute_gw`, `reset_to_inherited` |
+| `update_user` | One change for a list of users; move to a group or out of it; reset fields to the inherited value | `usernames`, `deny`, `deny_web`, `admin`, `autologin`, `auth_method`, `group`, `remove_from_all_groups`, `totp`, `allow_password_change`, `allow_generate_profiles`, `reroute_gw`, `reset_to_inherited` |
 | `reset_user_password` | New generated password per user, saved to a local file | `usernames` |
 | `reset_user_mfa` | Reset MFA: the user sets it up again at the next sign-in; no secret is kept | `usernames` |
 | `delete_user` | Delete the user's profiles, the user, then disconnect the user's sessions | `usernames` |
