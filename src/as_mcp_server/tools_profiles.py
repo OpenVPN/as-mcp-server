@@ -24,7 +24,7 @@ from as_mcp_server.outputs import (
     write_secret_file,
 )
 from as_mcp_server.preview import PreviewItem, clean
-from as_mcp_server.texts import MSG_ONE_TARGET
+from as_mcp_server.texts import AUTO_DELETE, MSG_ONE_TARGET
 from as_mcp_server.writes import (
     DESTRUCTIVE,
     MAX_ITEMS,
@@ -429,7 +429,10 @@ class _DeleteProfiles:
         changes: dict[str, tuple[Any, Any]] = {}
         if item.username is not None:
             changes["connection profiles"] = (len(before["profiles"]), 0)
-        return Plan(PreviewItem(self.target(item), changes, tuple(effects)))
+        return Plan(
+            PreviewItem(self.target(item), changes, tuple(effects)),
+            auto_reason=AUTO_DELETE,
+        )
 
     async def apply(
         self, client: AccessServerClient, item: _Target, before: dict[str, Any]
@@ -647,7 +650,8 @@ def register_profile_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "connected with a deleted profile stays connected until it ends or is "
             "disconnected with disconnect_vpn_sessions. The administrator sees the "
             "owner, "
-            "type and comment of every profile before approving. Find serials "
+            "type and comment of every profile before approving. Refused in "
+            "automatic approval mode. Find serials "
             "with list_connection_profiles. The item of 'items' has outcome and "
             "'deleted', the serials that were deleted." + RESULT_HELP
         ),

@@ -116,6 +116,9 @@ AUTO_ACCESS = (
 )
 AUTO_PASSWORD = "a password is reset only after the approval question"
 AUTO_MFA = "MFA is reset only after the approval question"
+AUTO_DELETE = (
+    "users, groups and connection profiles are deleted only after the approval question"
+)
 MSG_UNTESTED_REFUSED = (
     "Refused: Access Server {server} is not on the tested list of as-mcp-server "
     "{mcp}, and access lists are changed only on tested versions. Make the change in "

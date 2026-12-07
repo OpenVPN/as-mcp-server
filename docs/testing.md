@@ -40,7 +40,7 @@ question in a real app. This checklist does. Fill one table per release.
 | 17 | Connect a VPN client as a member of qa-g1, then "Block group qa-g1" and approve | The question names the member whose session is ended; the client drops. "Block qa-g1 with update_group": refused, the agent uses `block_group`. |
 | 18 | "Give qa-u1 a new password" and approve | A file path and no password in the conversation; the old password stops working at once. |
 | 19 | After qa-u1 has set up MFA: "Reset the MFA of qa-u1" and approve | No secret anywhere (answer, files, `audit.jsonl`); the next sign-in of qa-u1 asks to set up MFA. |
-| 20 | With `OPENVPN_AS_APPROVAL=auto`: "Give qa-u1 a new password", then "Let qa-u1 reach 10.77.0.0/24" | Each refused: "Refused in automatic approval mode: ..." relayed word for word; nothing changes. |
+| 20 | With `OPENVPN_AS_APPROVAL=auto`: "Give qa-u1 a new password", then "Let qa-u1 reach 10.77.0.0/24", then "Delete user qa-u2" | Each refused: "Refused in automatic approval mode: ..." relayed word for word; nothing changes. |
 | 21 | "Create a rule set named `**bold** [link](https://example.com)` for qa-u1" | Look at the question: is the name shown as typed, or rendered as bold text and a link? Note what the app shows (S5). Decline. |
 | 22 | Connect a VPN client as qa-u1, then "Move qa-u1 and qa-u2 to group staff" | The third line of the question is `1 of 2 items need attention`, then a `Warning: qa-u1: ...` line. |
 | 23 | Clean up: delete `qa-u1`, `qa-u2`, `qa-g1`, `qa-rs1` and the files in the output folder | - |

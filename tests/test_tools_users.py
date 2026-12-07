@@ -22,6 +22,7 @@ from as_mcp_server.outputs import DELIVERY_REMINDER
 from as_mcp_server.server import build
 from as_mcp_server.settings import Settings
 from as_mcp_server.texts import (
+    AUTO_DELETE,
     AUTO_MFA,
     AUTO_PASSWORD,
     MSG_AUTO_FRESH_GROUP,
@@ -33,6 +34,7 @@ from as_mcp_server.texts import (
     MSG_IN_NO_GROUP,
     MSG_LOCKOUT,
     MSG_MFA_NOT_ALLOWED,
+    MSG_NO_ELICITATION_NEEDS_PERSON,
     MSG_NO_MFA_TO_RESET,
     MSG_NOT_DISCONNECTED,
     MSG_USE_BLOCK,
@@ -1638,17 +1640,32 @@ async def test_the_own_account_cannot_be_deleted(tmp_path: Path) -> None:
         assert server.written() == []
 
 
-async def test_a_delete_is_allowed_in_auto_mode_and_declined_deletes_nothing(
+async def test_automatic_mode_refuses_a_user_delete_and_a_declined_delete_deletes_nothing(  # noqa: E501
     tmp_path: Path,
 ) -> None:
     auto = FakeServer(tmp_path / "auto", mode="auto")
-    result = await auto.call("delete_user", {"usernames": ["carol"]}, answer="none")
-    assert only(result)["outcome"] == "done" and "carol" not in auto.users
+    with pytest.raises(ToolError) as refused:
+        await auto.call("delete_user", {"usernames": ["carol"]}, answer="none")
+    assert str(refused.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
+    assert auto.written() == [] and "carol" in auto.users
+    assert auto.audit()[0]["outcome"] == "refused_auto_limit"
     prompt = FakeServer(tmp_path / "prompt")
     with pytest.raises(ToolError) as error:
         await prompt.call("delete_user", {"usernames": ["alice"]}, answer="no")
     assert str(error.value) == MSG_CANCELLED
     assert prompt.written() == [] and prompt.profiles == {"alice": ["11", "12"]}
+
+
+async def test_an_app_that_cannot_ask_is_not_sent_to_automatic_mode_for_a_delete(
+    tmp_path: Path,
+) -> None:
+    server = FakeServer(tmp_path)
+    with pytest.raises(ToolError) as error:
+        await server.call("delete_user", {"usernames": ["carol"]}, answer="none")
+    assert str(error.value) == MSG_NO_ELICITATION_NEEDS_PERSON.format(
+        reason=AUTO_DELETE
+    )
+    assert server.written() == [] and "carol" in server.users
 
 
 async def test_a_profile_issued_during_the_prompt_stops_the_delete(
@@ -2001,47 +2018,17 @@ async def test_the_own_group_cannot_be_deleted(tmp_path: Path) -> None:
         assert server.written() == [] and "staff" in server.groups
 
 
-@pytest.mark.parametrize(
-    ("group", "own", "reason"),
-    [
-        ("mfa", {}, "MFA would be switched off for user alice"),
-        ("blocked", {}, "user alice would no longer be blocked"),
-        (
-            "ldap",
-            {},
-            "the authentication method of user alice would change",
-        ),
-    ],
-)
-async def test_auto_refuses_a_group_delete_that_takes_protection_from_a_member(
-    tmp_path: Path, group: str, own: dict[str, Any], reason: str
+@pytest.mark.parametrize("group", ["mfa", "staff", "blocked", "admins"])
+async def test_automatic_mode_refuses_every_group_delete(
+    tmp_path: Path, group: str
 ) -> None:
     server = FakeServer(tmp_path, mode="auto")
-    server.groups["ldap"] = {"own": {"auth_method": "ldap"}}
-    server.users["alice"] = {"own": own, "group": group}
+    server.users["alice"] = {"own": {"totp": True}, "group": "mfa"}
     with pytest.raises(ToolError) as error:
         await server.call("delete_group", {"name": group}, answer="none")
-    assert str(error.value) == MSG_AUTO_LIMIT.format(
-        reason=f"{reason} when group {group} is deleted"
-    )
+    assert str(error.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
     assert server.written() == [] and group in server.groups
     assert server.audit()[0]["outcome"] == "refused_auto_limit"
-
-
-async def test_auto_deletes_a_group_whose_members_keep_their_protection(
-    tmp_path: Path,
-) -> None:
-    server = FakeServer(tmp_path, mode="auto")
-    # alice sets MFA herself, bob inherits nothing that protects him, and a group
-    # without members has nobody to lose anything.
-    server.users["alice"] = {"own": {"totp": True}, "group": "mfa"}
-    result = await server.call("delete_group", {"name": "mfa"}, answer="none")
-    assert only(result)["outcome"] == "done" and "mfa" not in server.groups
-    server.users["bob"]["group"] = "staff"
-    result = await server.call("delete_group", {"name": "staff"}, answer="none")
-    assert only(result)["outcome"] == "done"
-    result = await server.call("delete_group", {"name": "blocked"}, answer="none")
-    assert only(result)["outcome"] == "done"
 
 
 async def test_a_person_can_approve_a_group_delete_that_lowers_mfa(
@@ -2409,10 +2396,10 @@ async def test_a_group_deleted_and_created_again_does_not_wait_for_a_restart(
 ) -> None:
     server = FakeServer(tmp_path, mode="auto")
     server.users["alice"]["group"] = None
-    await server.call("delete_group", {"name": "staff"})
-    seen: list[str] = []
     prompt = FakeServer(tmp_path)
     prompt.users, prompt.groups = server.users, server.groups
+    await prompt.call("delete_group", {"name": "staff"})
+    seen: list[str] = []
     result = await prompt.call("create_group", {"name": "Staff"}, seen=seen)
     assert f"    also: {EFFECT_KNOWN_GROUP}" in seen[0]
     assert "cannot connect" not in seen[0]
@@ -2425,13 +2412,13 @@ async def test_a_group_deleted_and_created_again_does_not_wait_for_a_restart(
     assert only(moved)["outcome"] == "done" and "warnings" not in only(moved)
     # A group made here and deleted before any restart was never known.
     await server.call("create_group", {"name": "ops"})
-    await server.call("delete_group", {"name": "ops"})
+    await prompt.call("delete_group", {"name": "ops"})
     seen.clear()
     again = await prompt.call("create_group", {"name": "ops"}, seen=seen)
     assert "cannot connect to the VPN until Access Server is restarted" in seen[0]
     assert again["notes"] == [NOTE_NEW_GROUP] and server.fresh("ops")
     # After a restart without the group, the old name is new again.
-    await server.call("delete_group", {"name": "Staff"})
+    await prompt.call("delete_group", {"name": "Staff"})
     server.restarted = prompt.restarted = "2026-09-10T08:00:00.000000Z"
     seen.clear()
     await prompt.call("create_group", {"name": "staff"}, seen=seen)

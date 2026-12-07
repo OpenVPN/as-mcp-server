@@ -31,6 +31,9 @@ CHANGED_WRITE_TOOLS: dict[str, list[str]] = {
     "warm_restart": [],
     "block_user": [],
     "create_support_report": [],
+    "delete_user": [],
+    "delete_group": [],
+    "delete_connection_profiles": [],
 }
 ADDED_WRITE_TOOLS = [
     "assign_access_ruleset",

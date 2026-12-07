@@ -44,10 +44,11 @@ from as_mcp_server.effective import (
     user_after,
 )
 from as_mcp_server.fresh_groups import FreshGroups
-from as_mcp_server.guards import Effect, auto_limit_reason
+from as_mcp_server.guards import Effect
 from as_mcp_server.outputs import DELIVERY_REMINDER, OutputError, write_secret_file
 from as_mcp_server.preview import PreviewItem, clean
 from as_mcp_server.texts import (
+    AUTO_DELETE,
     AUTO_MFA,
     AUTO_PASSWORD,
     MSG_AUTO_FRESH_GROUP,
@@ -969,6 +970,7 @@ class _DeleteUser:
                 ),
             ),
             (Effect("user", item, _guarded(before), None),),
+            AUTO_DELETE,
         )
 
     async def apply(
@@ -1321,7 +1323,6 @@ class _DeleteGroup:
     action: str = "Delete group"
     note: str = NOTE_LIVE
     needs_output_dir: bool = False
-    _records: list[dict[str, Any]] = field(default_factory=list)
 
     def key(self, item: str) -> str:
         return item.casefold()
@@ -1333,35 +1334,7 @@ class _DeleteGroup:
         group = await read_group(client, item, members=True)
         members = group.get("members")
         names = sorted(str(m) for m in members) if isinstance(members, list) else []
-        self._records = await _members(client, item) if names else []
         return {**_state(group), "members": names}
-
-    def _auto_reason(self, item: str, own: Own) -> str | None:
-        """What a member loses with the group that is never taken without a person."""
-        effects = []
-        for member in self._records:
-            alone = user_after(
-                {**member, "group": None}, {}, [], None, own.base, fields=FIELDS
-            )
-            effects.append(
-                Effect(
-                    "user",
-                    str(member["name"]),
-                    _guarded(_state(member)),
-                    _guarded(alone),
-                )
-            )
-        reason = auto_limit_reason(effects)
-        if reason is None:
-            reason = next(
-                (
-                    f"user {effect.name} would no longer be blocked"
-                    for effect in effects
-                    if effect.before["deny"] is True and effect.after["deny"] is False
-                ),
-                None,
-            )
-        return None if reason is None else f"{reason} when group {item} is deleted"
 
     def plan(self, item: str, before: dict[str, Any], own: Own) -> Plan:
         members = before["members"]
@@ -1381,7 +1354,7 @@ class _DeleteGroup:
                 (*lost, "the group's access list is deleted", "cannot be undone"),
             ),
             (Effect("group", item, _guarded(before), None),),
-            self._auto_reason(item, own),
+            AUTO_DELETE,
         )
 
     async def apply(
@@ -1672,9 +1645,9 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "record, and then the user's running VPN sessions, which Access "
             "Server would otherwise leave connected. Cannot be undone. The "
             "account this server signs in with cannot be deleted. To keep a user "
-            "but stop their access, call block_user instead. Each item of "
-            "'items': outcome, deleted_profiles and disconnected (numbers)."
-            + RESULT_HELP
+            "but stop their access, call block_user instead. Refused in "
+            "automatic approval mode. Each item of 'items': outcome, "
+            "deleted_profiles and disconnected (numbers)." + RESULT_HELP
         ),
         annotations=DESTRUCTIVE,
         tags={"write"},
@@ -1915,9 +1888,8 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
             "block or MFA set on the group); their running VPN sessions stay "
             "connected. The group's access list is deleted. Cannot be undone. "
             "The group of the account this server signs in with cannot be "
-            "deleted. In automatic approval mode the delete is refused when a "
-            "member would lose MFA, a block or its authentication method with "
-            "the group. The result lists members_without_group." + RESULT_HELP
+            "deleted. Refused in automatic approval mode. The result lists "
+            "members_without_group." + RESULT_HELP
         ),
         annotations=DESTRUCTIVE,
         tags={"write"},

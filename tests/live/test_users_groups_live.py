@@ -22,6 +22,7 @@ from as_mcp_server.client import (
     MfaRequiredError,
 )
 from as_mcp_server.texts import (
+    AUTO_DELETE,
     MSG_AUTO_FRESH_GROUP,
     MSG_AUTO_LIMIT,
     MSG_CANCELLED,
@@ -121,7 +122,7 @@ class Scratch:
                     await self.auto("disconnect_vpn_sessions", {"usernames": [name]})
                 await asyncio.sleep(0.5)
             if await self.live.profiles(name):
-                await self.auto("delete_connection_profiles", {"username": name})
+                await self.call("delete_connection_profiles", {"username": name})
         for name in (self.user, self.other, self.group, self.group2):
             # No check: a name the test already removed is the normal case.
             subprocess.run(
@@ -303,7 +304,9 @@ async def test_a_member_that_stops_setting_deny_itself_stops_a_group_block(
     assert scratch.live.audit()[-1]["outcome"] == "refused_changed"
 
 
-async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> None:
+async def test_a_user_lives_in_automatic_mode_until_the_delete_which_needs_a_person(
+    scratch,
+) -> None:
     name = scratch.user
     created = await scratch.auto(
         "create_user", {"users": [{"username": name, "generate_password": True}]}
@@ -335,7 +338,13 @@ async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> 
     unblocked = await scratch.auto("update_user", {"usernames": [name], "deny": False})
     assert unblocked["items"][0]["after"]["deny"] is False
 
-    deleted = await scratch.auto("delete_user", {"usernames": [name]})
+    with pytest.raises(ToolError) as refused:
+        await scratch.auto("delete_user", {"usernames": [name]})
+    assert str(refused.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
+    assert await scratch.user_record(name) is not None
+    assert len(await scratch.live.profiles(name)) == 1
+
+    deleted = await scratch.call("delete_user", {"usernames": [name]})
     (item,) = deleted["items"]
     assert item["outcome"] == "done" and item["deleted_profiles"] == 1
     assert item["after"] == {"exists": False, "profiles": [], "sessions": []}
@@ -351,8 +360,13 @@ async def test_a_user_lives_from_create_to_delete_in_automatic_mode(scratch) -> 
         "block_user",
         "update_user",
         "delete_user",
+        "delete_user",
     ]
-    assert {line["outcome"] for line in lines} == {"applied"}
+    assert [line["outcome"] for line in lines] == [
+        *["applied"] * 6,
+        "refused_auto_limit",
+        "applied",
+    ]
     assert password not in (scratch.live.tmp_path / "audit.jsonl").read_text("utf-8")
 
 
@@ -886,23 +900,24 @@ async def test_mfa_for_the_own_account_needs_a_person_and_says_why(scratch) -> N
     assert (await scratch.user_record(own))["totp"]["value"] is False
 
 
-async def test_auto_keeps_a_group_whose_member_would_lose_mfa(scratch) -> None:
+async def test_auto_keeps_a_group_with_a_member_and_without(scratch) -> None:
     group, name = scratch.group, scratch.user
     await scratch.call("create_group", {"name": group, "totp": True})
     await scratch.call("create_user", {"users": [{"username": name, "group": group}]})
     with pytest.raises(ToolError) as refused:
         await scratch.auto("delete_group", {"name": group})
-    assert str(refused.value) == MSG_AUTO_LIMIT.format(
-        reason=f"MFA would be switched off for user {name} when group {group} "
-        "is deleted"
-    )
+    assert str(refused.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
     assert await scratch.group_record(group) is not None
     assert (await scratch.user_record(name))["totp"]["value"] is True
-    # A person can still approve it, and a group without members goes in auto.
+    # A person can still approve it; a group without members stays in auto too.
     deleted = await scratch.call("delete_group", {"name": group})
     assert deleted["items"][0]["outcome"] == "done"
     await scratch.call("create_group", {"name": group, "totp": True})
-    emptied = await scratch.auto("delete_group", {"name": group})
+    with pytest.raises(ToolError) as refused:
+        await scratch.auto("delete_group", {"name": group})
+    assert str(refused.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
+    assert await scratch.group_record(group) is not None
+    emptied = await scratch.call("delete_group", {"name": group})
     assert emptied["items"][0]["outcome"] == "done"
 
 

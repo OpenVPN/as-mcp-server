@@ -284,6 +284,7 @@ only reads, unless you set `OPENVPN_AS_APPROVAL=auto`. Some changes are not poss
 then, because the server makes them only after a person has said yes: every change of access
 (`modify_access_list`, `save_access_ruleset`, `delete_access_rulesets`,
 `assign_access_ruleset`, `modify_access_rules`), `reset_user_password`, `reset_user_mfa`,
+every delete (`delete_user`, `delete_group`, `delete_connection_profiles`),
 `warm_restart`, and the other changes listed under **Automatic approval** below. The agent
 then says that the change was refused and why. To make such a change, ask for it in an app
 that shows the approval question, with the same server settings (tested for this release:
@@ -297,14 +298,13 @@ where you trust the agent and its inputs. Even then the server never: gives admi
 rights, switches MFA off, changes an authentication method, creates a user with an
 authentication method other than the one it would inherit, switches autologin on, creates an
 autologin profile or link, switches MFA on for the account it signs in with itself, changes an
-access list, a rule set or a domain rule, resets a password or MFA, or makes a change whose
-result it cannot compute. These are
+access list, a rule set or a domain rule, resets a password or MFA, deletes a user, a group
+or a connection profile, or makes a change whose result it cannot compute. These are
 refused with the reason; make them in an app that shows the approval prompt. It also refuses
 to put a user into a group that was created after the last restart, because that user could
-not connect; restart first, then repeat. Deleting a user
-is done without a question. Deleting a group is done without a question too, unless a member
-would lose MFA, a block or its authentication method with the group; then it is refused.
-Blocking a group is done without a question, like blocking a user; taking a user out of its
+not connect; restart first, then repeat. A delete cannot be taken back: a user that is
+created again has no connection profiles and no MFA enrollment. A block can, so
+blocking a group is done without a question, like blocking a user; taking a user out of its
 group follows the same limits as a move to another group.
 
 **Restart.** No tool restarts Access Server by itself. Three changes need a warm restart: a

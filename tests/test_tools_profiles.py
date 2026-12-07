@@ -22,7 +22,12 @@ from as_mcp_server.outputs import DELIVERY_REMINDER
 from as_mcp_server.preview import clean
 from as_mcp_server.server import build
 from as_mcp_server.settings import Settings
-from as_mcp_server.texts import MSG_AUTO_LIMIT, MSG_CANCELLED, MSG_CHANGED
+from as_mcp_server.texts import (
+    AUTO_DELETE,
+    MSG_AUTO_LIMIT,
+    MSG_CANCELLED,
+    MSG_CHANGED,
+)
 from as_mcp_server.writes import NOTE_LIVE
 from tests.conftest import FIXTURES, LOGIN, MODES, Router, body_of, call_tool
 from tests.conftest import load_fixture as fixture
@@ -858,6 +863,18 @@ async def test_a_profile_created_after_the_preview_refuses_the_delete(
         )
     assert str(refused.value) == MSG_CHANGED
     assert server.sent(DELETE_USER) == [] and len(server.serials_of("bob")) == 3
+
+
+@pytest.mark.parametrize("args", [{"username": "bob"}, {"serials": ["20"]}])
+async def test_automatic_mode_refuses_a_profile_delete(
+    tmp_path: Path, args: dict[str, Any]
+) -> None:
+    server = FakeServer(tmp_path, mode="auto")
+    with pytest.raises(ToolError) as refused:
+        await server.call("delete_connection_profiles", args)
+    assert str(refused.value) == MSG_AUTO_LIMIT.format(reason=AUTO_DELETE)
+    assert server.sent(DELETE_USER) == [] and server.serials_of("bob") == ["20", "21"]
+    assert [line["outcome"] for line in server.audit()] == ["refused_auto_limit"]
 
 
 async def test_the_profile_list_is_read_page_by_page(

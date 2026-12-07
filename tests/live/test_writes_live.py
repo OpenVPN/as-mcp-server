@@ -24,11 +24,13 @@ from mcp.shared.exceptions import MCPError
 from as_mcp_server.server import build
 from as_mcp_server.settings import Settings
 from as_mcp_server.texts import (
+    AUTO_DELETE,
     MSG_AUTO_LIMIT,
     MSG_CANCELLED,
     MSG_LATE_ANSWER,
     MSG_LOCKOUT,
     MSG_NO_ELICITATION,
+    MSG_NO_ELICITATION_NEEDS_PERSON,
 )
 from tests.conftest import call_tool, elicitation_handler
 from tests.live.vpn_clients import VpnClient, for_the_stand, require_client_image
@@ -104,9 +106,7 @@ async def live(stand, tmp_path: Path):
         yield server
     finally:
         if await server.profiles(SCRATCH):
-            await call_tool(
-                server.auto, "delete_connection_profiles", {"username": SCRATCH}
-            )
+            await server.call("delete_connection_profiles", {"username": SCRATCH})
         sacli(name, "--user", SCRATCH, "UserPropDelAll")
         assert len(await server.profiles()) == before
 
@@ -231,11 +231,19 @@ async def test_a_download_link_is_saved_with_its_expiry_and_never_returned(
 
 
 @pytest.mark.parametrize(
-    ("answer", "message"), [("decline", MSG_CANCELLED), ("none", MSG_NO_ELICITATION)]
+    ("answer", "message", "for_a_delete"),
+    [
+        ("decline", MSG_CANCELLED, MSG_CANCELLED),
+        (
+            "none",
+            MSG_NO_ELICITATION,
+            MSG_NO_ELICITATION_NEEDS_PERSON.format(reason=AUTO_DELETE),
+        ),
+    ],
 )
 @pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
 async def test_without_a_yes_nothing_is_created_or_deleted(
-    live, mode: str, answer: str, message: str
+    live, mode: str, answer: str, message: str, for_a_delete: str
 ) -> None:
     with pytest.raises(ToolError) as refused:
         await live.call(
@@ -253,7 +261,7 @@ async def test_without_a_yes_nothing_is_created_or_deleted(
             mode=mode,
             answer=answer,
         )
-    assert str(refused.value) == message
+    assert str(refused.value) == for_a_delete
     assert len(await live.profiles("bob")) == 4
 
 

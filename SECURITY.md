@@ -46,10 +46,9 @@ protects the server then:
   administrator trusts. It is limited in code: no administrator rights are given, MFA is not
   switched off, no authentication method is changed, autologin is not switched on, no
   autologin profile or link is created, no access list, rule set or domain rule is changed,
-  no password or MFA is reset, and a change whose result cannot be computed is refused. Deleting a group is refused when a member would lose MFA, a block or its
-  authentication method with it. Everything else, including other deletes and blocks, is
-  done without a question. That has a consequence: deleting a user and creating it again
-  gives a user without the old MFA enrollment. Do not combine `auto` with an agent that
+  no password or MFA is reset, no user, group or connection profile is deleted, and a
+  change whose result cannot be computed is refused. Everything else, including blocking
+  a user or a group, is done without a question. Do not combine `auto` with an agent that
   reads untrusted text.
 - **The account the server signs in with cannot be locked out** in either mode: not blocked,
   deleted, demoted, moved or taken out of its group, switched to another authentication

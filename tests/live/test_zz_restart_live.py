@@ -51,9 +51,10 @@ async def test_a_warm_restart_asks_in_automatic_mode_and_moves_the_restart_time(
 
     # The group was there at this restart: deleted and created again, it says
     # that the server keeps the rules of the deleted one.
-    await call_tool(mcp, "delete_group", {"name": group}, answer="none")
+    asking = build(settings.model_copy(update={"write_tools": True}))
+    await call_tool(asking, "delete_group", {"name": group})
     try:
         again = await call_tool(mcp, "create_group", {"name": group}, answer="none")
         assert again["notes"] == [NOTE_KNOWN_GROUP]
     finally:
-        await call_tool(mcp, "delete_group", {"name": group}, answer="none")
+        await call_tool(asking, "delete_group", {"name": group})

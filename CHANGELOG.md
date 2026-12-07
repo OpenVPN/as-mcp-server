@@ -37,6 +37,9 @@ its group.
   request, because Access Server would create a record for it.
 - `update_user(remove_from_group=true)`: takes users out of their group; the server values
   apply from the next VPN connection.
+- Automatic approval mode refuses every delete of a user, a group or connection profiles
+  (`delete_user`, `delete_group`, `delete_connection_profiles`): a delete cannot be taken
+  back. Blocking stays possible.
 - Automatic approval mode refuses the access tools and the two resets. The account the
   server signs in with cannot get a password or MFA reset or be taken out of its group.
 - `create_support_report` writes one audit line per report (`applied` or `failed`).
