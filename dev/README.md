@@ -338,6 +338,43 @@ member of a group whose access list allows T1: the record has no group, the valu
 from the server again (`implicit_default`, `configuration`); the running session still
 reaches T1; after a reconnect it does not.
 
+## Cluster of two nodes
+
+Two Access Server 3.2.4 containers and one MySQL container, started on demand. Each node
+lists and disconnects only its own VPN sessions, so this stand is what the cluster cases need.
+
+1. Create `dev/.local/cluster.env` (gitignored) with one line, any password you choose:
+
+       MYSQL_ROOT_PASSWORD=<password>
+
+2. Start the containers and wait about 40 seconds:
+
+       docker compose -f dev/compose.yaml --profile cluster up -d
+
+3. Create the cluster on the first node, then join the second one. `<password>` is the one
+   of step 1:
+
+       docker exec as-c1 sacli --method POST --url api/cluster/create --value '{"name": "as-c1", "api_endpoint": "https://as-c1:943", "rr_dns_hostname": "cluster.mcpprobe.test", "mysql_uri_parts": {"host": "cluster-db", "port": 3306, "username": "root", "password": "<password>"}}' apicall
+       docker exec as-c2 sacli --method POST --url api/cluster/join --value '{"name": "as-c2", "api_endpoint": "https://as-c2:943", "mysql_uri_parts": {"host": "cluster-db", "port": 3306, "username": "root", "password": "<password>"}}' apicall
+
+4. Check: both nodes are listed.
+
+       docker exec as-c1 sacli --method GET --url api/cluster/nodes/list --value '{}' apicall
+
+5. The user records now live in MySQL and start empty. Give the admin `openvpn` a password:
+
+       docker exec as-c1 sacli --user openvpn --new_pass '<admin password>' SetLocalPassword
+
+The Admin UI and Web API of node 1 are on `https://localhost:945`, of node 2 on
+`https://localhost:946`. Point as-mcp-server at one of them. To have a session on the other
+node, connect a VPN client as in the section above, with a profile from `as-c2` and the
+address of `as-c2` in its `remote` lines.
+
+Measured on this stand: a request with the header `X-OpenVPN-AS-Node: <name>` is forwarded
+to that node; a node that is stopped, or a name the cluster does not know, answers 500 (the
+API description says 502); a group created since the last restart refuses its members until
+both nodes had a warm restart (`docker exec <node> sacli start`).
+
 ## Rebuilding the fixtures (no Admin UI needed)
 
 The live tests expect, on each server: group `staff`; user `alice` (`user_connect`) and the

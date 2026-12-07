@@ -34,7 +34,10 @@ CHANGED_WRITE_TOOLS: dict[str, list[str]] = {
     "delete_user": [],
     "delete_group": [],
     "delete_connection_profiles": [],
+    "disconnect_vpn_sessions": [],
 }
+# An optional field added inside the items of a list parameter of 0.2.0.
+ADDED_ITEM_FIELDS = {("disconnect_vpn_sessions", "sessions"): "node"}
 ADDED_WRITE_TOOLS = [
     "assign_access_ruleset",
     "block_group",
@@ -153,6 +156,11 @@ async def test_the_write_tools_of_0_2_0_change_only_where_0_3_0_says() -> None:
         before = old["inputSchema"]["properties"]
         after = now["inputSchema"]["properties"]
         for param, schema in before.items():
+            added_field = ADDED_ITEM_FIELDS.get((old["name"], param))
+            if added_field is not None:
+                items = after[param]["anyOf"][0]["items"]
+                assert added_field not in items["required"]
+                del items["properties"][added_field]
             assert without_descriptions(after[param]) == without_descriptions(schema), (
                 old["name"],
                 param,

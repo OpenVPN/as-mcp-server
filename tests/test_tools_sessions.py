@@ -29,7 +29,9 @@ from as_mcp_server.texts import (
     MSG_CANCELLED,
     MSG_CHANGED,
     MSG_LOCKOUT,
+    MSG_NO_SUCH_NODE,
     MSG_NODE_DOWN,
+    MSG_NODE_NEEDED,
     MSG_NOT_DISCONNECTED,
     NOTE_NO_SESSION,
 )
@@ -1176,3 +1178,53 @@ async def test_a_single_server_gets_no_node_header(tmp_path: Path) -> None:
         short("alice", "openvpn_2", 1),
     ]
     assert not [r for r in server.router.requests if NODE_HEADER in r.headers]
+
+
+async def test_one_session_of_another_cluster_node_is_disconnected_by_its_node(
+    tmp_path: Path,
+) -> None:
+    """alice on n2 and bob on n1 have the same daemon_id and client_id."""
+    server = ClusterServer(tmp_path)
+    target = {"daemon_id": "openvpn_1", "client_id": 0, "node": "n2"}
+    seen: list[str] = []
+    result = await server.call(
+        "disconnect_vpn_sessions", {"sessions": [target]}, seen=seen
+    )
+    (item,) = result["items"]
+    assert item["outcome"] == "done"
+    assert item["target"] == "session openvpn_1/0 on n2"
+    assert item["before"]["sessions"] == [{**short("alice"), "node": "n2"}]
+    assert server.events == ["on n2", "disconnect [('openvpn_1', 0)]"]
+    assert server.connected("alice") == 0 and server.connected("bob") == 2
+    assert "session openvpn_1/0 on n2" in seen[0]
+
+
+async def test_in_a_cluster_a_session_without_its_node_is_refused(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    with pytest.raises(ToolError) as error:
+        await server.call(
+            "disconnect_vpn_sessions",
+            {"sessions": [{"daemon_id": "openvpn_1", "client_id": 0}]},
+        )
+    assert str(error.value) == MSG_NODE_NEEDED
+    assert server.events == []
+
+
+async def test_a_session_of_an_unknown_cluster_node_is_refused(tmp_path: Path) -> None:
+    server = ClusterServer(tmp_path)
+    target = {"daemon_id": "openvpn_1", "client_id": 0, "node": "n9"}
+    with pytest.raises(ToolError) as error:
+        await server.call("disconnect_vpn_sessions", {"sessions": [target]})
+    assert str(error.value) == MSG_NO_SUCH_NODE.format(node="n9")
+    assert server.events == []
+
+
+async def test_a_single_server_refuses_a_session_with_a_node(tmp_path: Path) -> None:
+    server = FakeServer(tmp_path)
+    target = {"daemon_id": "openvpn_1", "client_id": 0, "node": "n2"}
+    with pytest.raises(ToolError) as error:
+        await server.call("disconnect_vpn_sessions", {"sessions": [target]})
+    assert str(error.value) == MSG_NO_SUCH_NODE.format(node="n2")
+    assert server.events == []

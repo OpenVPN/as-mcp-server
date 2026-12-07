@@ -173,6 +173,14 @@ MSG_NO_ACCESS_CHANGE = (
 )
 MSG_GROUP_AND_REMOVE = "Refused: give group or remove_from_all_groups, not both."
 MSG_IN_NO_GROUP = "Refused: {name} is in no group."
+MSG_NODE_NEEDED = (
+    "Refused: this Access Server is a cluster, so a session needs its node. Copy "
+    "daemon_id, client_id and node from get_active_vpn_connections."
+)
+MSG_NO_SUCH_NODE = (
+    "Refused: {node} is not a node of this cluster. Copy the node from "
+    "get_active_vpn_connections; a server that is in no cluster has no nodes."
+)
 MSG_NODE_DOWN = (
     "Cluster node {node} did not answer, so a VPN session on it may still be "
     "connected. Repeat the call when the node is back, or disconnect the session "

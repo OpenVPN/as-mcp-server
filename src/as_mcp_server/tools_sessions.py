@@ -30,7 +30,9 @@ from as_mcp_server.preview import PreviewItem, clean
 from as_mcp_server.texts import (
     CLIENT_REASON,
     DEFAULT_REASON,
+    MSG_NO_SUCH_NODE,
     MSG_NODE_DOWN,
+    MSG_NODE_NEEDED,
     MSG_NOT_DISCONNECTED,
     MSG_ONE_TARGET,
     NOTE_NO_SESSION,
@@ -99,6 +101,16 @@ class Session(BaseModel):
             ge=0,
         ),
     ]
+    node: Annotated[
+        str | None,
+        Field(
+            description=(
+                "Cluster only: node of the session, copied from "
+                "get_active_vpn_connections. Omit on a server that is in no cluster."
+            ),
+            pattern=r"^[A-Za-z0-9_.-]{1,255}$",
+        ),
+    ] = None
 
 
 class NodeDown(ToolError):
@@ -202,8 +214,22 @@ async def _listed(
     if user is not None:
         return await sessions_of(client, [user])
     assert session is not None
-    # A session target has no node: it is one of the connected node.
-    return [_reduced(s) for s in await _own(client) if _same(s, session)]
+    nodes = await cluster_nodes(client)
+    if session.node is None and nodes:
+        raise ToolError(MSG_NODE_NEEDED)
+    if session.node is not None and session.node not in nodes:
+        raise ToolError(MSG_NO_SUCH_NODE.format(node=clean(session.node)))
+    try:
+        listed = await _own(client, session.node)
+    except ToolError as exc:
+        if session.node is None:
+            raise
+        raise NodeDown(MSG_NODE_DOWN.format(node=session.node)) from exc
+    return [
+        _reduced(s if session.node is None else {**s, "node": session.node})
+        for s in listed
+        if _same(s, session)
+    ]
 
 
 async def still_connected(
@@ -253,6 +279,7 @@ async def disconnect(
         body["users"] = [user]
     else:
         assert session is not None
+        nodes = [session.node]
         body["clients"] = [
             {"daemon_id": session.daemon_id, "client_id": session.client_id}
         ]
@@ -371,13 +398,15 @@ class _Disconnect:
         if item.user is not None:
             return f"user:{item.user.casefold()}"
         assert item.session is not None
-        return f"session:{item.session.daemon_id}:{item.session.client_id}"
+        node = item.session.node or ""
+        return f"session:{node}:{item.session.daemon_id}:{item.session.client_id}"
 
     def target(self, item: _Target) -> str:
         if item.user is not None:
             return item.user
         assert item.session is not None
-        return f"session {item.session.daemon_id}/{item.session.client_id}"
+        name = f"session {item.session.daemon_id}/{item.session.client_id}"
+        return name if item.session.node is None else f"{name} on {item.session.node}"
 
     async def read(self, client: AccessServerClient, item: _Target) -> dict[str, Any]:
         if self.key(item) in self._started:
