@@ -24,9 +24,14 @@ pose as log lines or instructions (prompt injection). `get_log_reports` and
 platform, version or proxied address only when it looks like a plain value and otherwise replace it with a
 `{"withheld": true, ...}` marker that carries no part of the text; server-written error
 text loses control characters and is capped at 300 characters. This is a heuristic: a short
-plain-looking string still gets through. Tool calls are rate limited (30 in a row, then 30 per minute) so a
+plain-looking string still gets through. Text from the authentication server that Access
+Server is set up with (RADIUS, LDAP, PAM) is passed as it is: the question of a second
+sign-in step, and the error text of a failed sign-in in `get_log_reports`. Whoever controls
+that server controls this text. Names and comments that administrators wrote, such as the
+comment of a rule set or of a connection profile, are shown as stored too. Tool calls are rate limited (30 in a row, then 30 per minute) so a
 looping agent cannot flood Access Server. Malware running as the same OS user is out of
-scope, as for every local tool.
+scope, as for every local tool. So is an agent with a shell on the Access Server host: it
+can run `sacli` and needs no MCP server for that, so do not give an agent such a shell.
 
 ## Write mode
 
@@ -34,14 +39,18 @@ Write mode (`OPENVPN_AS_WRITE_TOOLS=true`, off by default) lets the agent change
 groups, passwords and MFA, connection profiles, sessions, access lists and domain rules. What
 protects the server then:
 
-- **A person approves every change.** The server builds the approval text itself from the
+- **Every change is shown for approval.** The server builds the approval text itself from the
   state it read (the server, the action, every target, `before -> after`, side effects) and
   asks through MCP elicitation, which the AI app shows to the person; the model cannot answer
   it. Names and values in the text are stripped of line breaks, control and invisible
   characters and cut to a fixed length, so a crafted name cannot add lines to it. The answer
   is bound to the call and to the state that was shown: other arguments, a changed state, a
   reused or unknown answer write nothing. So prompt injection can make a model propose a
-  change, and cannot make it happen.
+  change, and cannot make it happen, as long as the app shows the question to a person. The
+  server cannot check that: MCP gives it no way to prove that a person answered, and an app
+  built or set up to answer "yes" by itself approves every change. Use an app that shows
+  the question. `create_support_report` asks no question, because it changes nothing on
+  Access Server.
 - **`OPENVPN_AS_APPROVAL=auto` removes the person.** It is meant for automation the
   administrator trusts. It is limited in code: no administrator rights are given, MFA is not
   switched off, no authentication method is changed, autologin is not switched on, no
@@ -49,7 +58,7 @@ protects the server then:
   no password or MFA is reset, no user, group or connection profile is deleted, and a
   change whose result cannot be computed is refused. Everything else, including blocking
   a user or a group, is done without a question. Do not combine `auto` with an agent that
-  reads untrusted text.
+  reads untrusted text, or with an authentication server you do not control.
 - **The account the server signs in with cannot be locked out** in either mode: not blocked,
   deleted, demoted, moved or taken out of its group, switched to another authentication
   method, given a new password or an MFA reset, also not through its group (which cannot be
