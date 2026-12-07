@@ -72,6 +72,7 @@ from as_mcp_server.tools_sessions import (
     MSG_STILL_CONNECTED,
     disconnect,
     not_disconnected,
+    require_all_nodes,
     sessions_of,
     still_connected,
 )
@@ -990,6 +991,7 @@ class _DeleteUser:
             sessions = await sessions_of(client, [item])
             if sessions:
                 await disconnect(client, user=item)
+            await require_all_nodes(client)
         except ToolError as exc:
             if not done:
                 raise
@@ -1289,6 +1291,7 @@ class _BlockGroup:
             for name in names:
                 await disconnect(client, user=name)
                 self._disconnected.append(name)
+            await require_all_nodes(client)
         except ToolError as exc:
             left = [name for name in names if name not in self._disconnected]
             who = ", ".join(left) if left else f"the members of {item}"

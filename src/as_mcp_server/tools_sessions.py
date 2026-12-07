@@ -29,6 +29,7 @@ from as_mcp_server.preview import PreviewItem, clean
 from as_mcp_server.texts import (
     CLIENT_REASON,
     DEFAULT_REASON,
+    MSG_NODE_DOWN,
     MSG_NOT_DISCONNECTED,
     MSG_ONE_TARGET,
     NOTE_NO_SESSION,
@@ -99,30 +100,89 @@ class Session(BaseModel):
     ]
 
 
+class NodeDown(ToolError):
+    """A cluster node did not answer through the node the server is connected to."""
+
+
 def _reduced(session: dict[str, Any]) -> dict[str, Any]:
-    return {
+    reduced = {
         "daemon_id": session.get("daemon_id"),
         "client_id": session.get("client_id"),
         "username": session.get("username"),
     }
+    if session.get("node") is not None:
+        reduced["node"] = session["node"]
+    return reduced
 
 
-def _order(session: dict[str, Any]) -> tuple[str, int, str]:
+def _order(session: dict[str, Any]) -> tuple[str, str, int, str]:
     client_id = session.get("client_id")
     return (
+        str(session.get("node") or ""),
         str(session.get("daemon_id")),
         client_id if isinstance(client_id, int) else -1,
         str(session.get("username")),
     )
 
 
-async def _connected(client: AccessServerClient) -> list[dict[str, Any]]:
-    """Every session `/vpn/status` lists, with all its fields."""
-    status = await client.get("/vpn/status")
+async def _own(
+    client: AccessServerClient, node: str | None = None
+) -> list[dict[str, Any]]:
+    """Every session `/vpn/status` of one node lists, with all its fields. Without
+    `node` it is the node the server is connected to."""
+    status = await client.get("/vpn/status", node=node)
     clients = status.get("vpn_clients") if isinstance(status, dict) else None
     if not isinstance(clients, list):
         raise ToolError("Access Server returned no list of VPN sessions.")
     return [session for session in clients if isinstance(session, dict)]
+
+
+async def cluster_nodes(client: AccessServerClient) -> list[str]:
+    """The names of the cluster nodes; empty on a server that is in no cluster."""
+    try:
+        answer = await client.get("/cluster/nodes/list")
+    except NotFoundError:
+        return []
+    nodes = answer.get("nodes") if isinstance(answer, dict) else None
+    return sorted(str(name) for name in nodes) if isinstance(nodes, dict) else []
+
+
+async def _scan(
+    client: AccessServerClient,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """The sessions of every node that answers, and the nodes that did not.
+
+    Each node lists only its own sessions (measured on a two-node cluster of
+    3.2.4). In a cluster every node is asked by name, the connected one too: its
+    own name is not known. A session then carries `node`. A node that is down, or
+    a name the cluster does not know, answers 500 (measured), not the documented
+    502.
+    """
+    nodes = await cluster_nodes(client)
+    if not nodes:
+        return await _own(client), []
+    sessions: list[dict[str, Any]] = []
+    down: list[str] = []
+    for node in nodes:
+        try:
+            listed = await _own(client, node)
+        except ToolError:
+            down.append(node)
+            continue
+        sessions += [{**session, "node": node} for session in listed]
+    return sessions, down
+
+
+async def _connected(client: AccessServerClient) -> list[dict[str, Any]]:
+    """Every session of every cluster node that answers, with all its fields."""
+    return (await _scan(client))[0]
+
+
+async def require_all_nodes(client: AccessServerClient) -> None:
+    """Raise when a cluster node did not answer: its sessions were not seen."""
+    down = (await _scan(client))[1]
+    if down:
+        raise NodeDown(" ".join(MSG_NODE_DOWN.format(node=node) for node in down))
 
 
 async def sessions_of(
@@ -151,7 +211,8 @@ async def _listed(
     if user is not None:
         return await sessions_of(client, [user])
     assert session is not None
-    return [_reduced(s) for s in await _connected(client) if _same(s, session)]
+    # A session target has no node: it is one of the connected node.
+    return [_reduced(s) for s in await _own(client) if _same(s, session)]
 
 
 async def still_connected(
@@ -196,6 +257,7 @@ async def disconnect(
     if (user is None) == (session is None):
         raise ValueError("disconnect takes exactly one of user or session")
     body: dict[str, Any] = {"reason": reason, "client_reason": CLIENT_REASON}
+    nodes: list[str | None] = [None]
     if user is not None:
         body["users"] = [user]
     else:
@@ -207,19 +269,23 @@ async def disconnect(
     if user is not None:
         # A client that reconnects while we wait is not the session that was asked
         # for: remember which ones were.
-        started = [
-            str(s.get("connected_since"))
-            for s in await _connected(client)
-            if s.get("username") == user
-        ]
-    try:
-        await client.post("/vpn/client/disconnect", body)
-    except NotFoundError as exc:
-        if await still_connected(client, user=user, session=session, started=started):
-            raise ToolError(
-                "Access Server did not find the session to disconnect (404), but "
-                "still lists it as connected."
-            ) from exc
+        mine = [s for s in await _connected(client) if s.get("username") == user]
+        started = [str(s.get("connected_since")) for s in mine]
+        # In a cluster only the nodes that hold a session of the user are asked.
+        nodes = sorted({s["node"] for s in mine if s.get("node") is not None}) or nodes
+    missing: NotFoundError | None = None
+    for node in nodes:
+        try:
+            await client.post("/vpn/client/disconnect", body, node=node)
+        except NotFoundError as exc:
+            missing = exc
+    if missing is not None and await still_connected(
+        client, user=user, session=session, started=started
+    ):
+        raise ToolError(
+            "Access Server did not find the session to disconnect (404), but "
+            "still lists it as connected."
+        ) from missing
 
 
 def not_disconnected(
@@ -273,6 +339,7 @@ class _BlockUser:
             sessions = await sessions_of(client, [item])
             if sessions:
                 await disconnect(client, user=item)
+            await require_all_nodes(client)
         except ToolError as exc:
             raise Partial(
                 ["deny set"],
@@ -372,6 +439,13 @@ class _Disconnect:
         await disconnect(
             client, user=item.user, session=item.session, reason=self.reason
         )
+        if item.user is not None:
+            try:
+                await require_all_nodes(client)
+            except NodeDown as exc:
+                raise Partial(
+                    ["disconnected on the nodes that answered"], str(exc)
+                ) from exc
         return {"disconnected": len(before["sessions"])}
 
     async def verify(self, client: AccessServerClient, item: _Target) -> dict[str, Any]:

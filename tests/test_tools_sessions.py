@@ -29,6 +29,7 @@ from as_mcp_server.texts import (
     MSG_CANCELLED,
     MSG_CHANGED,
     MSG_LOCKOUT,
+    MSG_NODE_DOWN,
     MSG_NOT_DISCONNECTED,
     NOTE_NO_SESSION,
 )
@@ -1063,3 +1064,115 @@ async def test_the_support_report_is_a_read_tool_that_exists_only_in_write_mode(
     async with Client(read_only) as client:
         names = {tool.name for tool in await client.list_tools()}
     assert "create_support_report" not in names
+
+
+# --- cluster: sessions on other nodes ---------------------------------------------
+
+NODES = ("GET", "/api/cluster/nodes/list")
+NODE_HEADER = "X-OpenVPN-AS-Node"
+
+
+class ClusterServer(FakeServer):
+    """Two nodes that share the users. Each node lists and disconnects only its own
+    sessions; a request with the node header is forwarded to that node, and a node
+    that is down answers 500, as measured on a two-node cluster of 3.2.4."""
+
+    def __init__(self, tmp_path: Path, **options: Any) -> None:
+        super().__init__(tmp_path, **options)
+        self.by_node = {
+            "n1": [session("bob", "openvpn_1", 0)],
+            "n2": [session("alice", "openvpn_1", 0), session("bob", "openvpn_2", 1)],
+        }
+        self.down: set[str] = set()
+        self.router.routes[NODES] = [self._nodes]
+        self.router.routes[STATUS] = [self._on_node(self._status)]
+        self.router.routes[DISCONNECT] = [self._on_node(self._disconnect)]
+
+    def _nodes(self, request: httpx.Request) -> httpx.Response:
+        nodes = {
+            name: {"name": name, "api_endpoint": f"https://{name}:943"}
+            for name in self.by_node
+        }
+        return httpx.Response(200, json={"nodes": nodes})
+
+    def _on_node(self, route: Any) -> Any:
+        def forwarded(request: httpx.Request) -> httpx.Response:
+            node = request.headers.get(NODE_HEADER, "n1")
+            if node in self.down or node not in self.by_node:
+                return httpx.Response(500, json={"detail": "Internal server error"})
+            self.sessions = self.by_node[node]
+            if route == self._disconnect:
+                self.events.append(f"on {node}")
+            response = route(request)
+            self.by_node[node] = self.sessions
+            return response
+
+        return forwarded
+
+    def connected(self, name: str) -> int:
+        return len(
+            [s for node in self.by_node.values() for s in node if s["username"] == name]
+        )
+
+
+async def test_block_disconnects_a_session_on_another_cluster_node(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    result = await server.call("block_user", {"usernames": ["alice"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "done" and item["disconnected"] == 1
+    assert item["before"]["sessions"] == [{**short("alice"), "node": "n2"}]
+    assert server.events == ["deny alice", "on n2", "disconnect ['alice']"]
+    assert server.connected("alice") == 0 and server.connected("bob") == 2
+
+
+async def test_block_disconnects_the_sessions_of_one_user_on_every_node(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    result = await server.call("block_user", {"usernames": ["bob"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "done" and item["disconnected"] == 2
+    assert server.events == [
+        "deny bob",
+        "on n1",
+        "disconnect ['bob']",
+        "on n2",
+        "disconnect ['bob']",
+    ]
+    assert server.connected("bob") == 0 and server.connected("alice") == 1
+
+
+async def test_disconnect_by_user_reaches_the_other_cluster_node(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    result = await server.call("disconnect_vpn_sessions", {"usernames": ["alice"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "done" and item["disconnected"] == 1
+    assert server.connected("alice") == 0
+
+
+async def test_a_cluster_node_that_is_down_is_named_and_the_block_stays(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    server.down.add("n2")
+    result = await server.call("block_user", {"usernames": ["alice"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "partial"
+    assert MSG_NODE_DOWN.format(node="n2") in item["detail"]
+    assert server.denied("alice") and server.connected("alice") == 1
+
+
+async def test_a_single_server_gets_no_node_header(tmp_path: Path) -> None:
+    server = FakeServer(tmp_path)
+    server.router.routes[NODES] = [(200, {"nodes": {}})]
+    result = await server.call("block_user", {"usernames": ["alice"]})
+    assert result["items"][0]["outcome"] == "done"
+    assert result["items"][0]["before"]["sessions"] == [
+        short("alice", "openvpn_1", 0),
+        short("alice", "openvpn_2", 1),
+    ]
+    assert not [r for r in server.router.requests if NODE_HEADER in r.headers]

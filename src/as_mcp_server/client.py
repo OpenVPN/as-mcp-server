@@ -469,14 +469,22 @@ class AccessServerClient:
             await self._http.aclose()
             self._http = None
 
-    async def get(self, path: str, *, timeout: float | None = None) -> Any:
-        return await self._request("GET", path, None, timeout=timeout)
+    async def get(
+        self, path: str, *, timeout: float | None = None, node: str | None = None
+    ) -> Any:
+        """`node` names the cluster node that the connected node forwards to."""
+        return await self._request("GET", path, None, timeout=timeout, node=node)
 
     async def post(
-        self, path: str, body: Any = None, *, timeout: float | None = None
+        self,
+        path: str,
+        body: Any = None,
+        *,
+        timeout: float | None = None,
+        node: str | None = None,
     ) -> Any:
         return await self._request(
-            "POST", path, {} if body is None else body, timeout=timeout
+            "POST", path, {} if body is None else body, timeout=timeout, node=node
         )
 
     async def get_text(self, path: str, *, timeout: float | None = None) -> str:
@@ -510,13 +518,20 @@ class AccessServerClient:
         *,
         timeout: float | None = None,
         text: bool = False,
+        node: str | None = None,
     ) -> Any:
         await self._ensure_token()
         await self._renew_if_about_to_expire()
 
         async def send() -> httpx.Response:
             return await self._send(
-                method, path, body, token=self._token, timeout=timeout, text=text
+                method,
+                path,
+                body,
+                token=self._token,
+                timeout=timeout,
+                text=text,
+                node=node,
             )
 
         response = await send()
@@ -799,9 +814,12 @@ class AccessServerClient:
         token: str | None,
         timeout: float | None = None,
         text: bool = False,
+        node: str | None = None,
     ) -> httpx.Response:
         """`timeout` raises the configured budget for this request, never lowers it."""
         headers = {"X-OpenVPN-As-AuthToken": token} if token else {}
+        if node is not None:
+            headers["X-OpenVPN-AS-Node"] = node
         if text:
             headers["Accept"] = "*/*"
         cfg = self._config

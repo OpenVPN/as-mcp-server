@@ -78,6 +78,53 @@ services:
         aliases: [t2.mcpprobe.test]
     restart: unless-stopped
 
+  # Cluster of two nodes with a shared MySQL database. Start on demand:
+  #   docker compose --profile cluster up -d
+  # Set-up steps (cluster create and join): dev/README.md, section "Cluster".
+  cluster-db:
+    image: mysql:8.0
+    container_name: cluster-db
+    env_file: ./.local/cluster.env
+    volumes:
+      - cluster-db-data:/var/lib/mysql
+    restart: unless-stopped
+    profiles:
+      - cluster
+
+  as-c1:
+    image: as-mcp-dev/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    container_name: as-c1
+    hostname: as-c1
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - MKNOD
+    ports:
+      - "945:943"
+    volumes:
+      - as-c1-data:/openvpn
+    restart: unless-stopped
+    profiles:
+      - cluster
+
+  as-c2:
+    image: as-mcp-dev/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    container_name: as-c2
+    hostname: as-c2
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - MKNOD
+    ports:
+      - "946:943"
+    volumes:
+      - as-c2-data:/openvpn
+    restart: unless-stopped
+    profiles:
+      - cluster
+
 networks:
   probe:
     ipam:
@@ -87,3 +134,6 @@ networks:
 volumes:
   as-latest-data:
   as-3-1-0-data:
+  cluster-db-data:
+  as-c1-data:
+  as-c2-data:

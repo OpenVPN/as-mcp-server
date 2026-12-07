@@ -173,6 +173,11 @@ MSG_NO_ACCESS_CHANGE = (
 )
 MSG_GROUP_AND_REMOVE = "Refused: give group or remove_from_all_groups, not both."
 MSG_IN_NO_GROUP = "Refused: {name} is in no group."
+MSG_NODE_DOWN = (
+    "Cluster node {node} did not answer, so a VPN session on it may still be "
+    "connected. Repeat the call when the node is back, or disconnect the session "
+    "on that node."
+)
 MSG_NO_MFA_TO_RESET = (
     "Refused: {name} has not set up MFA, so there is nothing to reset."
 )
