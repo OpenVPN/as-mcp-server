@@ -18,6 +18,7 @@ from pydantic import Field
 
 from as_mcp_server import __version__
 from as_mcp_server.client import ClientHolder, redact
+from as_mcp_server.cluster import vpn_status
 from as_mcp_server.config import describe
 from as_mcp_server.texts import NOTE_ACCESS_LISTS
 from as_mcp_server.untrusted import check_log_reports, check_vpn_status
@@ -264,7 +265,7 @@ def _register_status_tools(mcp: FastMCP, holder: ClientHolder) -> None:
         tags={"read"},
     )
     async def get_active_vpn_connections() -> dict[str, Any]:
-        return check_vpn_status(redact(await holder.get().get("/vpn/status")))
+        return check_vpn_status(redact(await vpn_status(holder.get())))
 
     @mcp.tool(
         name="get_license_info",

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from as_mcp_server.audit import AuditError
 from as_mcp_server.client import AccessServerClient, NotFoundError
+from as_mcp_server.cluster import cluster_nodes
 from as_mcp_server.effective import snapshot
 from as_mcp_server.guards import Effect, newly_denied
 from as_mcp_server.outputs import DELIVERY_REMINDER, probe_output_dir, write_secret_file
@@ -135,16 +136,6 @@ async def _own(
     if not isinstance(clients, list):
         raise ToolError("Access Server returned no list of VPN sessions.")
     return [session for session in clients if isinstance(session, dict)]
-
-
-async def cluster_nodes(client: AccessServerClient) -> list[str]:
-    """The names of the cluster nodes; empty on a server that is in no cluster."""
-    try:
-        answer = await client.get("/cluster/nodes/list")
-    except NotFoundError:
-        return []
-    nodes = answer.get("nodes") if isinstance(answer, dict) else None
-    return sorted(str(name) for name in nodes) if isinstance(nodes, dict) else []
 
 
 async def _scan(
