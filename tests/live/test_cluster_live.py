@@ -139,6 +139,9 @@ async def test_a_stopped_node_is_named_and_the_block_is_saved(cluster) -> None:
     try:
         status = await live.call("get_active_vpn_connections")
         assert status["nodes_not_answering"] == [NODE_2]
+        with pytest.raises(ToolError) as refused:
+            await live.call("disconnect_vpn_sessions", {"usernames": [USER]})
+        assert str(refused.value) == MSG_NODE_DOWN.format(node=NODE_2)
         result = await live.call("block_user", {"usernames": [USER]})
         (item,) = result["items"]
         assert item["outcome"] == "partial"

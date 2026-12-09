@@ -584,6 +584,8 @@ through the one it is signed in to (measured on a cluster of two 3.2.4 nodes).
   on every node. When a node does not answer, the result is partial and names the node: the
   block or delete is saved, a session on that node may still be connected. Repeat the call
   when the node is back.
+  A user with no session on the nodes that answer is not called disconnected while a node
+  is silent: `disconnect_vpn_sessions` refuses and names the node.
 - `disconnect_vpn_sessions` with a single session needs `node` next to `daemon_id` and
   `client_id`: copy all three from `get_active_vpn_connections`.
 - `warm_restart` restarts only the node the server is signed in to. A new group refuses its

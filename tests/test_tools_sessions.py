@@ -1168,6 +1168,37 @@ async def test_a_cluster_node_that_is_down_is_named_and_the_block_stays(
     assert server.denied("alice") and server.connected("alice") == 1
 
 
+async def test_a_user_whose_node_is_down_is_not_called_disconnected(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    server.down.add("n2")
+    with pytest.raises(ToolError) as refused:
+        await server.call("disconnect_vpn_sessions", {"usernames": ["alice"]})
+    assert str(refused.value) == MSG_NODE_DOWN.format(node="n2")
+    assert server.connected("alice") == 1 and "on n1" not in server.events
+
+
+async def test_a_disconnect_by_name_with_one_node_down_is_partial(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    server.down.add("n2")
+    result = await server.call("disconnect_vpn_sessions", {"usernames": ["bob"]})
+    (item,) = result["items"]
+    assert item["outcome"] == "partial"
+    assert MSG_NODE_DOWN.format(node="n2") in item["detail"]
+    assert server.connected("bob") == 1 and server.by_node["n1"] == []
+
+
+async def test_a_user_without_a_session_on_any_cluster_node_is_refused_as_before(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    with pytest.raises(ToolError, match="carol has no active VPN session"):
+        await server.call("disconnect_vpn_sessions", {"usernames": ["carol"]})
+
+
 async def test_a_single_server_gets_no_node_header(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     server.router.routes[NODES] = [(200, {"nodes": {}})]

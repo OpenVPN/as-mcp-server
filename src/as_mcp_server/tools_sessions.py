@@ -414,6 +414,9 @@ class _Disconnect:
             return {"sessions": await _listed(client, item.user, item.session)}
         sessions = await _listed(client, item.user, item.session)
         if not sessions and item.user is not None:
+            # A node that did not answer may hold the session: "no session" would
+            # read as "already disconnected".
+            await require_all_nodes(client)
             raise ToolError(
                 f"{clean(item.user)} has no active VPN session on this Access "
                 "Server (names are case-sensitive). Nothing was disconnected; call "
