@@ -20,6 +20,7 @@ from as_mcp_server.texts import (
     MSG_RESTART_NEEDS_PROMPT,
     NOTE_NODE_NOT_RESTARTED,
     NOTE_RESTARTED,
+    NOTE_RESTARTED_NODES,
 )
 from tests.conftest import LOGIN, MODES, Router, call_tool
 from tests.conftest import load_fixture as fixture
@@ -289,12 +290,16 @@ async def test_a_node_that_does_not_answer_is_named_and_the_others_restart(
     result = await server.call(seen=seen)
     assert server.restarts == ["n1"] and server.times["n2"] == OLD
     assert "cluster node n2 does not answer and is not restarted" in seen[0]
-    (item,) = result["items"]
-    assert item["target"] == "Access Server node n1" and item["outcome"] == "done"
-    assert result["notes"] == [
-        NOTE_RESTARTED,
-        NOTE_NODE_NOT_RESTARTED.format(node="n2"),
+    assert [(i["target"], i["outcome"]) for i in result["items"]] == [
+        ("Access Server node n1", "done"),
+        ("Access Server node n2", "not attempted"),
     ]
+    assert result["items"][1]["detail"] == "the node did not answer"
+    assert result["notes"] == [
+        NOTE_NODE_NOT_RESTARTED.format(node="n2"),
+        NOTE_RESTARTED_NODES,
+    ]
+    assert not any("Access Server was restarted" in note for note in result["notes"])
 
 
 async def test_no_node_that_answers_restarts_nothing(tmp_path: Path) -> None:

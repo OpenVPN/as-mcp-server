@@ -20,6 +20,7 @@ from as_mcp_server.texts import (
     MSG_NODE_DOWN,
     MSG_NODE_NEEDED,
     NOTE_NODE_NOT_RESTARTED,
+    NOTE_RESTARTED_NODES,
 )
 from tests.conftest import call_tool
 from tests.live.conftest import LOCAL, read_env_file, settings_for
@@ -157,10 +158,12 @@ async def test_a_stopped_node_is_named_and_the_block_is_saved(cluster) -> None:
         seen: list[str] = []
         restart = await live.call("warm_restart", seen=seen)
         assert f"cluster node {NODE_2} does not answer and is not restarted" in seen[0]
-        (item,) = restart["items"]
-        assert item["target"] == f"Access Server node {NODE_1}"
-        assert item["outcome"] == "done"
-        assert NOTE_NODE_NOT_RESTARTED.format(node=NODE_2) in restart["notes"]
+        assert [(i["target"], i["outcome"]) for i in restart["items"]] == [
+            (f"Access Server node {NODE_1}", "done"),
+            (f"Access Server node {NODE_2}", "not attempted"),
+        ]
+        assert restart["notes"][0] == NOTE_NODE_NOT_RESTARTED.format(node=NODE_2)
+        assert NOTE_RESTARTED_NODES in restart["notes"]
     finally:
         docker("start", NODE_2, check=True)
         end = time.monotonic() + 180

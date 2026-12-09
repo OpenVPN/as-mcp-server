@@ -33,6 +33,7 @@ from as_mcp_server.texts import (
     MSG_RESTART_NEEDS_PROMPT,
     NOTE_NODE_NOT_RESTARTED,
     NOTE_RESTARTED,
+    NOTE_RESTARTED_NODES,
 )
 from as_mcp_server.writes import (
     DESTRUCTIVE,
@@ -174,10 +175,27 @@ def register_restart_tools(mcp: FastMCP, deps: WriteDeps) -> None:
         silent = tuple(node for node in nodes if node not in answering)
         if not answering:
             raise ToolError(MSG_NO_NODE_ANSWERS)
-        result = await run_write(ctx, deps, _WarmRestart(silent=silent), answering, {})
-        if silent and isinstance(result, dict):
+        if not silent:
+            return await run_write(ctx, deps, _WarmRestart(), answering, {})
+        op = _WarmRestart(note=NOTE_RESTARTED_NODES, silent=silent)
+        result = await run_write(ctx, deps, op, answering, {})
+        if isinstance(result, dict):
+            # The node that was left out comes first: the rest is true only without it.
             result["notes"] = [
-                *result.get("notes", []),
                 *(NOTE_NODE_NOT_RESTARTED.format(node=node) for node in silent),
+                *result.get("notes", []),
+            ]
+            result["items"] = [
+                *result.get("items", []),
+                *(
+                    {
+                        "target": op.target(node),
+                        "outcome": "not attempted",
+                        "before": None,
+                        "after": None,
+                        "detail": "the node did not answer",
+                    }
+                    for node in silent
+                ),
             ]
         return result

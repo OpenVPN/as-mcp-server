@@ -45,6 +45,11 @@ NOTE_RESTARTED = (
     "disconnected and reconnect by themselves. Groups created before the restart "
     "work now."
 )
+NOTE_RESTARTED_NODES = (
+    "The cluster nodes that answered were restarted (warm). Connected VPN clients "
+    "may have been disconnected and reconnect by themselves. Groups created before "
+    "the restart work now on these nodes."
+)
 NOTE_NODE_NOT_RESTARTED = (
     "Cluster node {node} did not answer and was not restarted: changes that wait "
     "for a restart do not apply on it yet. Call warm_restart again when the node "
@@ -129,7 +134,8 @@ AUTO_MFA = (
     "approval prompt"
 )
 AUTO_DELETE = (
-    "users, groups and connection profiles are deleted only after the approval question"
+    "users, groups and connection profiles are deleted only after you confirm the "
+    "approval prompt"
 )
 MSG_UNTESTED_REFUSED = (
     "Action blocked: OpenVPN Access Server `{server}` is not on the supported "
