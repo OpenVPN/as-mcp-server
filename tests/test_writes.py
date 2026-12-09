@@ -1106,8 +1106,7 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "disconnects its members' active sessions."
     )
     assert texts.AUTO_ACCESS == (
-        "access rules and access lists are updated only after you confirm the "
-        "approval prompt"
+        "access control rules are updated only after you confirm the approval prompt"
     )
     assert (
         texts.AUTO_PASSWORD

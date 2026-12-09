@@ -121,8 +121,7 @@ MSG_BLOCK_OWN_GROUP = (
     "the OpenVPN Access Server Admin UI."
 )
 AUTO_ACCESS = (
-    "access rules and access lists are updated only after you confirm the "
-    "approval prompt"
+    "access control rules are updated only after you confirm the approval prompt"
 )
 AUTO_PASSWORD = "a password is reset only after you confirm the approval prompt"
 AUTO_MFA = (
