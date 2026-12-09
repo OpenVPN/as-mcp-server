@@ -54,6 +54,8 @@ a Python that came out later: the install then needs a C and Rust compiler, or f
 3.12 works as well. Python 3.15 or later is not supported: the package declares
 `<3.15`, because some of its dependencies have no ready-made Windows build for it. Do not
 count on an error there: in one test on Ubuntu uv ran the server on Python 3.15.2 anyway.
+On Windows with only Python 3.15 installed, `uvx` without `--python` picked 3.15 and stopped
+with "Microsoft Visual C++ 14.0 or greater is required". Keep `--python 3.13` in the command.
 
 ### Agent setup
 
@@ -67,8 +69,9 @@ count on an error there: in one test on Ubuntu uv ran the server on Python 3.15.
 | Cursor | - | `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project |
 | Claude Desktop | - | macOS `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows `%APPDATA%\Claude\claude_desktop_config.json` (Settings, Developer, Edit Config) |
 
-In Windows PowerShell type `claude.cmd` instead of `claude`: PowerShell drops the `--` when it
-runs the `claude.ps1` wrapper, and the command then fails.
+If Claude Code was installed with npm, in Windows PowerShell type `claude.cmd` instead of
+`claude`: PowerShell drops the `--` when it runs the `claude.ps1` wrapper, and the command
+then fails. The native Claude Code installer has only `claude.exe`: type plain `claude` there.
 
 The entry has a different shape per agent. Claude Desktop, Cursor and Gemini CLI (and Claude
 Code's project file `.mcp.json`):
