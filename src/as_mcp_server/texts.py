@@ -45,6 +45,15 @@ NOTE_RESTARTED = (
     "disconnected and reconnect by themselves. Groups created before the restart "
     "work now."
 )
+NOTE_NODE_NOT_RESTARTED = (
+    "Cluster node {node} did not answer and was not restarted: changes that wait "
+    "for a restart do not apply on it yet. Call warm_restart again when the node "
+    "is back."
+)
+MSG_NO_NODE_ANSWERS = (
+    "Refused: no node of this cluster answered, so nothing was restarted. Check "
+    "get_server_status and try again."
+)
 WARN_FRESH_GROUP = (
     "group {group} was created after the last restart: {name} cannot connect "
     "until a warm restart (warm_restart)"

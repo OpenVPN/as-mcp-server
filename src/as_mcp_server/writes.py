@@ -287,8 +287,8 @@ class WriteOp[Item](Protocol):
         ...
 
 
-async def last_restarted(client: AccessServerClient) -> Any:
-    status = await client.get("/server/status")
+async def last_restarted(client: AccessServerClient, node: str | None = None) -> Any:
+    status = await client.get("/server/status", node=node)
     if not isinstance(status, dict) or "last_restarted" not in status:
         raise ToolError("Access Server did not return the time of its last restart.")
     return status["last_restarted"]

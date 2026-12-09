@@ -49,8 +49,10 @@ its group.
   `nodes_not_answering`. `block_user`, `block_group`, `delete_user` and
   `disconnect_vpn_sessions` end the sessions on every node; when a node does not answer the
   result is partial and names it. A single session in `disconnect_vpn_sessions` takes
-  `node`, required in a cluster. `warm_restart` still restarts only the node the server is
-  signed in to. A server that is in no cluster behaves as before.
+  `node`, required in a cluster. `warm_restart` restarts every node, one item per node, and
+  names a node that does not answer. A user whose session may be on a silent node is not
+  called disconnected: `disconnect_vpn_sessions` refuses and names the node. A server that
+  is in no cluster behaves as before.
 
 ### Changed
 - An app that cannot show the approval question (Claude Desktop) is no longer told to set

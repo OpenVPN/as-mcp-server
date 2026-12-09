@@ -588,9 +588,10 @@ through the one it is signed in to (measured on a cluster of two 3.2.4 nodes).
   is silent: `disconnect_vpn_sessions` refuses and names the node.
 - `disconnect_vpn_sessions` with a single session needs `node` next to `daemon_id` and
   `client_id`: copy all three from `get_active_vpn_connections`.
-- `warm_restart` restarts only the node the server is signed in to. A new group refuses its
-  members until every node had a warm restart, so restart the other nodes too: point the
-  server at each node in turn.
+- `warm_restart` restarts every node, one after another: a restart reaches one node only,
+  and the other nodes would keep waiting for theirs. The approval question and the result
+  have one item per node. A node that does not answer is named and not restarted; call
+  `warm_restart` again when it is back.
 
 On a server that is in no cluster nothing changes.
 

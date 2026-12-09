@@ -14,12 +14,18 @@ from fastmcp.exceptions import ToolError
 from as_mcp_server import approval, tools_restart
 from as_mcp_server.server import build
 from as_mcp_server.settings import Settings
-from as_mcp_server.texts import MSG_CANCELLED, MSG_RESTART_NEEDS_PROMPT, NOTE_RESTARTED
+from as_mcp_server.texts import (
+    MSG_CANCELLED,
+    MSG_NO_NODE_ANSWERS,
+    MSG_RESTART_NEEDS_PROMPT,
+    NOTE_NODE_NOT_RESTARTED,
+    NOTE_RESTARTED,
+)
 from tests.conftest import LOGIN, MODES, Router, call_tool
 from tests.conftest import load_fixture as fixture
 from tests.test_effective import own as own_value
 from tests.test_effective import record
-from tests.test_tools_sessions import session
+from tests.test_tools_sessions import NODE_HEADER, NODES, session
 from tests.test_writes import users_route
 
 pytestmark = pytest.mark.usefixtures("clean_env")
@@ -209,3 +215,108 @@ async def test_a_restart_by_someone_else_during_the_prompt_is_a_changed_state(
         with pytest.raises(ToolError, match="Changed on the server"):
             await client.call_tool("warm_restart", {})
     assert server.queries == []
+
+
+# --- a cluster: every node is restarted ---------------------------------------------
+
+
+class ClusterServer(FakeServer):
+    """Two nodes. A request with the node header reaches that node only; a node that
+    is down answers 500 (measured on a two-node cluster of 3.2.4)."""
+
+    def __init__(self, tmp_path: Path, **options: Any) -> None:
+        super().__init__(tmp_path, **options)
+        self.times = {"n1": OLD, "n2": OLD}
+        self.clients = {"n1": [session("alice")], "n2": []}
+        self.down: set[str] = set()
+        self.restarts: list[str] = []
+        routes = self.router.routes
+        routes[NODES] = [
+            (200, {"nodes": {name: {"name": name} for name in self.times}})
+        ]
+        routes[("GET", "/api/server/status")] = [self._on_node(self._status)]
+        routes[("GET", "/api/vpn/status")] = [self._on_node(self._vpn)]
+        routes[RESTART] = [self._on_node(self._restart_node)]
+
+    def _on_node(self, route: Any) -> Any:
+        def forwarded(request: httpx.Request) -> httpx.Response:
+            node = request.headers.get(NODE_HEADER)
+            assert node is not None, "a cluster call without the node header"
+            if node in self.down:
+                return httpx.Response(500, json={"detail": "Internal server error"})
+            return route(node)
+
+        return forwarded
+
+    def _status(self, node: str) -> httpx.Response:
+        return httpx.Response(200, json={"last_restarted": self.times[node]})
+
+    def _vpn(self, node: str) -> httpx.Response:
+        body = {"vpn_clients": self.clients[node], "vpn_daemons": {}}
+        return httpx.Response(200, json=body)
+
+    def _restart_node(self, node: str) -> httpx.Response:
+        self.restarts.append(node)
+        self.times[node] = NEW
+        return httpx.Response(200, json={})
+
+
+async def test_every_cluster_node_is_restarted_as_an_item_of_its_own(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    seen: list[str] = []
+    result = await server.call(seen=seen)
+    assert server.restarts == ["n1", "n2"]
+    assert "- Access Server node n1\n" in seen[0]
+    assert "- Access Server node n2\n" in seen[0]
+    assert "1 connected VPN client(s)" in seen[0]
+    assert "0 connected VPN client(s)" in seen[0]
+    assert [(i["target"], i["outcome"]) for i in result["items"]] == [
+        ("Access Server node n1", "done"),
+        ("Access Server node n2", "done"),
+    ]
+    assert all(i["after"] == {"last_restarted": NEW} for i in result["items"])
+    assert result["notes"] == [NOTE_RESTARTED]
+
+
+async def test_a_node_that_does_not_answer_is_named_and_the_others_restart(
+    tmp_path: Path,
+) -> None:
+    server = ClusterServer(tmp_path)
+    server.down.add("n2")
+    seen: list[str] = []
+    result = await server.call(seen=seen)
+    assert server.restarts == ["n1"] and server.times["n2"] == OLD
+    assert "cluster node n2 does not answer and is not restarted" in seen[0]
+    (item,) = result["items"]
+    assert item["target"] == "Access Server node n1" and item["outcome"] == "done"
+    assert result["notes"] == [
+        NOTE_RESTARTED,
+        NOTE_NODE_NOT_RESTARTED.format(node="n2"),
+    ]
+
+
+async def test_no_node_that_answers_restarts_nothing(tmp_path: Path) -> None:
+    server = ClusterServer(tmp_path)
+    server.down.update({"n1", "n2"})
+    with pytest.raises(ToolError) as error:
+        await server.call()
+    assert str(error.value) == MSG_NO_NODE_ANSWERS
+    assert server.restarts == [] and server.audit() == []
+
+
+async def test_a_declined_cluster_restart_restarts_no_node(tmp_path: Path) -> None:
+    server = ClusterServer(tmp_path)
+    with pytest.raises(ToolError) as error:
+        await server.call(answer="decline")
+    assert str(error.value) == MSG_CANCELLED
+    assert server.restarts == []
+
+
+async def test_a_single_server_restart_carries_no_node_header(tmp_path: Path) -> None:
+    server = FakeServer(tmp_path)
+    server.router.routes[NODES] = [(200, {"nodes": {}})]
+    result = await server.call()
+    assert result["items"][0]["target"] == "Access Server"
+    assert not [r for r in server.router.requests if NODE_HEADER in r.headers]

@@ -7,6 +7,7 @@ Skipped unless both nodes run and dev/.local/cluster.env names the admin of node
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import shutil
 import time
 from pathlib import Path
@@ -14,7 +15,12 @@ from pathlib import Path
 import pytest
 from fastmcp.exceptions import ToolError
 
-from as_mcp_server.texts import MSG_NO_SUCH_NODE, MSG_NODE_DOWN, MSG_NODE_NEEDED
+from as_mcp_server.texts import (
+    MSG_NO_SUCH_NODE,
+    MSG_NODE_DOWN,
+    MSG_NODE_NEEDED,
+    NOTE_NODE_NOT_RESTARTED,
+)
 from tests.conftest import call_tool
 from tests.live.conftest import LOCAL, read_env_file, settings_for
 from tests.live.test_writes_live import Connected, Live, sacli
@@ -148,13 +154,35 @@ async def test_a_stopped_node_is_named_and_the_block_is_saved(cluster) -> None:
         assert MSG_NODE_DOWN.format(node=NODE_2) in item["detail"]
         (user,) = (await live.call("list_users", {"usernames": [USER]}))["profiles"]
         assert user["deny"]["value"] is True
+        seen: list[str] = []
+        restart = await live.call("warm_restart", seen=seen)
+        assert f"cluster node {NODE_2} does not answer and is not restarted" in seen[0]
+        (item,) = restart["items"]
+        assert item["target"] == f"Access Server node {NODE_1}"
+        assert item["outcome"] == "done"
+        assert NOTE_NODE_NOT_RESTARTED.format(node=NODE_2) in restart["notes"]
     finally:
         docker("start", NODE_2, check=True)
         end = time.monotonic() + 180
         while time.monotonic() < end:
-            status = await live.call("get_active_vpn_connections")
-            if "nodes_not_answering" not in status:
-                break
+            # Node 1 was restarted too: its web port is closed for some seconds.
+            with contextlib.suppress(ToolError):
+                status = await live.call("get_active_vpn_connections")
+                if "nodes_not_answering" not in status:
+                    break
             await asyncio.sleep(3)
         else:
             raise AssertionError(f"{NODE_2} did not come back")
+
+
+@pytest.mark.slow
+async def test_a_warm_restart_restarts_every_node(cluster) -> None:
+    result = await cluster.live.call("warm_restart")
+    assert [(i["target"], i["outcome"]) for i in result["items"]] == [
+        (f"Access Server node {NODE_1}", "done"),
+        (f"Access Server node {NODE_2}", "done"),
+    ]
+    for item in result["items"]:
+        assert item["after"]["last_restarted"] != item["before"]["last_restarted"]
+    first, second = (i["after"]["last_restarted"] for i in result["items"])
+    assert first != second  # each node reports its own restart time
