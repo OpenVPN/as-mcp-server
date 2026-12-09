@@ -361,8 +361,8 @@ async def test_sessions_that_cannot_be_read_after_deny_are_a_partial_result(
     assert "status is busy" in item["detail"]
     assert NOTE_NO_SESSION in item["detail"]
     assert NOTE_NO_SESSION == (
-        "If it answers that a user has no active VPN session, that user is already "
-        "disconnected."
+        "If the response indicates that a user has no active VPN session, that "
+        "user is already disconnected."
     )
 
 

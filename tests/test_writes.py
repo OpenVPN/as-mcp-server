@@ -1102,55 +1102,70 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
 
 def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
     assert texts.MSG_USE_BLOCK_GROUP == (
-        "Refused: use block_group to block a group; it also disconnects the members' "
-        "sessions."
+        "Action blocked: Use `block_group` to block a group, which also "
+        "disconnects its members' active sessions."
     )
     assert texts.AUTO_ACCESS == (
-        "access rules and access lists are changed only after the approval question"
+        "access rules and access lists are updated only after you confirm the "
+        "approval prompt"
     )
-    assert texts.AUTO_PASSWORD == "a password is reset only after the approval question"
-    assert texts.AUTO_MFA == "MFA is reset only after the approval question"
+    assert (
+        texts.AUTO_PASSWORD
+        == "a password is reset only after you confirm the approval prompt"
+    )
+    assert texts.AUTO_MFA == (
+        "multi-factor authentication (MFA) is reset only after you confirm the "
+        "approval prompt"
+    )
     assert texts.MSG_UNTESTED_REFUSED == (
-        "Refused: Access Server {server} is not on the tested list of as-mcp-server "
-        "{mcp}, and access lists are changed only on tested versions. Make the change "
-        "in the Admin UI."
+        "Action blocked: OpenVPN Access Server `{server}` is not on the "
+        "supported version list for `as-mcp-server` `{mcp}`, and access control "
+        "rules can be modified only on tested versions. To apply this change, "
+        "update the settings in the OpenVPN Access Server Admin UI."
     )
     assert texts.NOTE_ACCESS_LIST_RESTART == (
-        "Saved. Access Server applies a changed access list only after a warm "
-        "restart, which may briefly reconnect some users. Until then the old list "
-        "applies. Ask the administrator before calling warm_restart."
+        "Changes saved. OpenVPN Access Server applies an updated access list "
+        "only after you perform a warm restart, which may briefly reconnect "
+        "some users. Until then, the previous access list remains active. "
+        "Confirm with the VPN administrator before running `warm_restart`."
     )
     assert texts.NOTE_DOMAIN_RULES == (
-        "Saved. Domain rules apply without a restart, from the next connection of a "
-        "user. They act on names that the device looks up through the DNS of the "
-        "VPN; the address of the host itself is not opened."
+        "Changes saved. Domain rules take effect without requiring a restart, "
+        "starting on the user's next VPN connection. They apply to domain names "
+        "that the device resolves through the VPN's DNS; the host's IP address "
+        "itself is not routed."
     )
     assert texts.NOTE_DOMAIN_DENY == (
-        "A domain rule with the action deny acts on the name only: it does not block "
-        "the address of the host, and an access list that allows the address still "
-        "lets the traffic through. To block an address, change the access list."
+        "A domain rule with the `deny` action applies to the domain name only; "
+        "it does not block the host's IP address, and an access control rule "
+        "that permits that address still allows the traffic through. To block a "
+        "specific IP address, update the access control rule."
     )
     assert texts.MSG_LAST_OWNER == (
-        "Refused: rule set {id} would have no owner left, and Access Server does not "
-        "list such a rule set. Use delete_access_rulesets to remove it."
+        "Action blocked: Rule set `{id}` would have no remaining owners, and "
+        "OpenVPN Access Server does not list unassigned rule sets. To remove "
+        "the rule set, use `delete_access_rulesets`."
     )
     assert texts.MSG_DUPLICATE_ENTRY == (
-        "Refused: the access list of {owner} already has {entry}."
+        "Action blocked: The access list for `{owner}` already includes `{entry}`."
     )
     assert texts.MSG_CONFLICT_ENTRY == (
-        "Refused: the access list of {owner} already has {entry} with the opposite "
-        "action. Remove it in the same call if the new entry should replace it."
+        "Action blocked: the access list of {owner} already has {entry} with "
+        "the opposite action. Remove it in the same call if the new entry "
+        "should replace it."
     )
     assert texts.MSG_NOT_WRITABLE == (
-        "Refused: the access list of {owner} holds {entry}, which the Web API cannot "
-        "write back, and this change would have to rewrite it. Make the change in "
-        "the Admin UI."
+        "Action blocked: The access list for `{owner}` contains `{entry}`, "
+        "which the Web API cannot rewrite, and applying this change requires "
+        "rewriting that entry. To apply this change, update the settings in the "
+        "OpenVPN Access Server Admin UI."
     )
     assert texts.MSG_NO_SUCH_ENTRY == (
-        "Refused: the access list of {owner} has no entry {entry}."
+        "Action blocked: The access list for `{owner}` does not include `{entry}`."
     )
     assert texts.WARN_HIDDEN == (
-        "{entry} has no effect: {earlier} comes first and matches the same traffic."
+        "`{entry}` has no effect because `{earlier}` is evaluated first and "
+        "matches the same traffic."
     )
     # Wording of Iulian, 2 Dec 2026.
     assert texts.WARN_RULE_HIDDEN == (
@@ -1182,25 +1197,37 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "again."
     )
     assert texts.MSG_GROUP_AND_REMOVE == (
-        "Refused: give group or remove_from_all_groups, not both."
+        "Action blocked: Specify either `group` or `remove_from_all_groups`, not both."
     )
-    assert texts.MSG_IN_NO_GROUP == "Refused: {name} is in no group."
+    assert (
+        texts.MSG_IN_NO_GROUP
+        == "Action blocked: `{name}` is not assigned to any group."
+    )
     assert texts.MSG_NO_ACCESS_CHANGE == (
-        "Refused: nothing to change. Give at least one entry to add or to remove."
+        "Action blocked: No changes were specified. Provide at least one entry "
+        "to add or remove."
     )
     assert texts.MSG_NO_MFA_TO_RESET == (
-        "Refused: {name} has not set up MFA, so there is nothing to reset."
+        "Action blocked: `{name}` has not configured multi-factor "
+        "authentication (MFA), so there is nothing to reset."
     )
     assert texts.MSG_MFA_NOT_ALLOWED == (
-        "Refused: {name} signs in with {method}, which has no MFA of Access Server to "
-        "reset."
+        "Action blocked: `{name}` signs in using `{method}`, which does not use "
+        "OpenVPN Access Server multi-factor authentication (MFA), so there is "
+        "nothing to reset."
     )
     assert texts.NOTE_PASSWORD_RESET == (
-        "The old password stops working at once; a VPN session of the user stays "
-        "connected."
+        "The previous password stops working immediately; however, the user's "
+        "active VPN session remains connected."
     )
-    assert texts.NOTE_MFA_RESET == "The user sets up MFA again at the next sign-in."
-    assert texts.MSG_NO_SUCH_RULESET == "Refused: there is no rule set with id {id}."
+    assert texts.NOTE_MFA_RESET == (
+        "The user must configure multi-factor authentication (MFA) again on "
+        "their next sign-in."
+    )
+    assert (
+        texts.MSG_NO_SUCH_RULESET
+        == "Action blocked: No rule set exists with ID `{id}`."
+    )
 
 
 async def test_a_late_answer_is_refused_in_plain_words_and_audited(

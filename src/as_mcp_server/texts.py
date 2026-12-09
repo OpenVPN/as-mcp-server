@@ -92,8 +92,8 @@ MSG_NOT_DISCONNECTED = (
 )
 # After "Call disconnect_vpn_sessions ...": that tool refuses a user without a session.
 NOTE_NO_SESSION = (
-    "If it answers that a user has no active VPN session, that user is already "
-    "disconnected."
+    "If the response indicates that a user has no active VPN session, that user "
+    "is already disconnected."
 )
 MSG_ONE_TARGET = "Give exactly one of {a} or {b}."
 # The AS team (AS-6617): the global subnet rules are configuration keys.
@@ -110,8 +110,8 @@ NOTE_ACCESS_LISTS = f"{NOTE_GLOBAL_IP} {NOTE_IPV6_ACCESS}"
 CLIENT_REASON = "Disconnected by your administrator."
 DEFAULT_REASON = "Disconnected through as-mcp-server"
 MSG_USE_BLOCK_GROUP = (
-    "Refused: use block_group to block a group; it also disconnects the members' "
-    "sessions."
+    "Action blocked: Use `block_group` to block a group, which also disconnects "
+    "its members' active sessions."
 )
 MSG_BLOCK_OWN_GROUP = (
     "Action blocked: OpenVPN Access Server does not allow an administrator to block "
@@ -121,55 +121,71 @@ MSG_BLOCK_OWN_GROUP = (
     "the OpenVPN Access Server Admin UI."
 )
 AUTO_ACCESS = (
-    "access rules and access lists are changed only after the approval question"
+    "access rules and access lists are updated only after you confirm the "
+    "approval prompt"
 )
-AUTO_PASSWORD = "a password is reset only after the approval question"
-AUTO_MFA = "MFA is reset only after the approval question"
+AUTO_PASSWORD = "a password is reset only after you confirm the approval prompt"
+AUTO_MFA = (
+    "multi-factor authentication (MFA) is reset only after you confirm the "
+    "approval prompt"
+)
 AUTO_DELETE = (
     "users, groups and connection profiles are deleted only after the approval question"
 )
 MSG_UNTESTED_REFUSED = (
-    "Refused: Access Server {server} is not on the tested list of as-mcp-server "
-    "{mcp}, and access lists are changed only on tested versions. Make the change in "
-    "the Admin UI."
+    "Action blocked: OpenVPN Access Server `{server}` is not on the supported "
+    "version list for `as-mcp-server` `{mcp}`, and access control rules can be "
+    "modified only on tested versions. To apply this change, update the "
+    "settings in the OpenVPN Access Server Admin UI."
 )
 NOTE_ACCESS_LIST_RESTART = (
-    "Saved. Access Server applies a changed access list only after a warm restart, "
-    "which may briefly reconnect some users. Until then the old list applies. Ask "
-    "the administrator before calling warm_restart."
+    "Changes saved. OpenVPN Access Server applies an updated access list only "
+    "after you perform a warm restart, which may briefly reconnect some users. "
+    "Until then, the previous access list remains active. Confirm with the VPN "
+    "administrator before running `warm_restart`."
 )
 NOTE_DOMAIN_RULES = (
-    "Saved. Domain rules apply without a restart, from the next connection of a user. "
-    "They act on names that the device looks up through the DNS of the VPN; the "
-    "address of the host itself is not opened."
+    "Changes saved. Domain rules take effect without requiring a restart, "
+    "starting on the user's next VPN connection. They apply to domain names "
+    "that the device resolves through the VPN's DNS; the host's IP address "
+    "itself is not routed."
 )
 NOTE_DOMAIN_DENY = (
-    "A domain rule with the action deny acts on the name only: it does not block the "
-    "address of the host, and an access list that allows the address still lets the "
-    "traffic through. To block an address, change the access list."
+    "A domain rule with the `deny` action applies to the domain name only; it "
+    "does not block the host's IP address, and an access control rule that "
+    "permits that address still allows the traffic through. To block a specific "
+    "IP address, update the access control rule."
 )
 MSG_LAST_OWNER = (
-    "Refused: rule set {id} would have no owner left, and Access Server does not list "
-    "such a rule set. Use delete_access_rulesets to remove it."
+    "Action blocked: Rule set `{id}` would have no remaining owners, and "
+    "OpenVPN Access Server does not list unassigned rule sets. To remove the "
+    "rule set, use `delete_access_rulesets`."
 )
-MSG_NO_SUCH_RULESET = "Refused: there is no rule set with id {id}."
+MSG_NO_SUCH_RULESET = "Action blocked: No rule set exists with ID `{id}`."
 NOTE_NOT_IN_ADMIN_UI = (
     "The OpenVPN Access Server Admin UI does not display this entry, but you can view "
     "it using the `sacli` command-line tool."
 )
-MSG_DUPLICATE_ENTRY = "Refused: the access list of {owner} already has {entry}."
+MSG_DUPLICATE_ENTRY = (
+    "Action blocked: The access list for `{owner}` already includes `{entry}`."
+)
 MSG_CONFLICT_ENTRY = (
-    "Refused: the access list of {owner} already has {entry} with the opposite "
-    "action. Remove it in the same call if the new entry should replace it."
+    "Action blocked: the access list of {owner} already has {entry} with the "
+    "opposite action. Remove it in the same call if the new entry should "
+    "replace it."
 )
 MSG_NOT_WRITABLE = (
-    "Refused: the access list of {owner} holds {entry}, which the Web API cannot "
-    "write back, and this change would have to rewrite it. Make the change in the "
-    "Admin UI."
+    "Action blocked: The access list for `{owner}` contains `{entry}`, which "
+    "the Web API cannot rewrite, and applying this change requires rewriting "
+    "that entry. To apply this change, update the settings in the OpenVPN "
+    "Access Server Admin UI."
 )
-MSG_NO_SUCH_ENTRY = "Refused: the access list of {owner} has no entry {entry}."
+MSG_NO_SUCH_ENTRY = (
+    "Action blocked: The access list for `{owner}` does not include `{entry}`."
+)
 WARN_HIDDEN = (
-    "{entry} has no effect: {earlier} comes first and matches the same traffic."
+    "`{entry}` has no effect because `{earlier}` is evaluated first and matches "
+    "the same traffic."
 )
 WARN_RULE_HIDDEN = (
     "This rule will have no effect: `{rule}` ({where}). Because the rule "
@@ -178,10 +194,13 @@ WARN_RULE_HIDDEN = (
     "`{action}` rule, place it before position {position}."
 )
 MSG_NO_ACCESS_CHANGE = (
-    "Refused: nothing to change. Give at least one entry to add or to remove."
+    "Action blocked: No changes were specified. Provide at least one entry to "
+    "add or remove."
 )
-MSG_GROUP_AND_REMOVE = "Refused: give group or remove_from_all_groups, not both."
-MSG_IN_NO_GROUP = "Refused: {name} is in no group."
+MSG_GROUP_AND_REMOVE = (
+    "Action blocked: Specify either `group` or `remove_from_all_groups`, not both."
+)
+MSG_IN_NO_GROUP = "Action blocked: `{name}` is not assigned to any group."
 MSG_NODE_NEEDED = (
     "Refused: this Access Server is a cluster, so a session needs its node. Copy "
     "daemon_id, client_id and node from get_active_vpn_connections."
@@ -196,14 +215,20 @@ MSG_NODE_DOWN = (
     "on that node."
 )
 MSG_NO_MFA_TO_RESET = (
-    "Refused: {name} has not set up MFA, so there is nothing to reset."
+    "Action blocked: `{name}` has not configured multi-factor authentication "
+    "(MFA), so there is nothing to reset."
 )
 MSG_MFA_NOT_ALLOWED = (
-    "Refused: {name} signs in with {method}, which has no MFA of Access Server to "
-    "reset."
+    "Action blocked: `{name}` signs in using `{method}`, which does not use "
+    "OpenVPN Access Server multi-factor authentication (MFA), so there is "
+    "nothing to reset."
 )
 # Measured on 3.1.0 and 3.2.4 (dev/README.md).
 NOTE_PASSWORD_RESET = (
-    "The old password stops working at once; a VPN session of the user stays connected."
+    "The previous password stops working immediately; however, the user's "
+    "active VPN session remains connected."
 )
-NOTE_MFA_RESET = "The user sets up MFA again at the next sign-in."
+NOTE_MFA_RESET = (
+    "The user must configure multi-factor authentication (MFA) again on their "
+    "next sign-in."
+)

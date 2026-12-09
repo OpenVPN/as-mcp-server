@@ -139,8 +139,9 @@ EFFECT_KNOWN_GROUP = (
     "access rules of the deleted group until a warm restart (warm_restart)"
 )
 NOTE_GROUP_LEFT = (
-    "A user taken out of its group gets the server values at the next VPN "
-    "connection; a running session keeps the group's values until it ends."
+    "When a user is removed from a group, server-level settings apply on their "
+    "next VPN connection; an active session retains the group's settings until "
+    "it disconnects."
 )
 NOTE_KNOWN_GROUP = (
     "The group is saved and its members can connect without a restart. A group "

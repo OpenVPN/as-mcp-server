@@ -45,7 +45,6 @@ from as_mcp_server.texts import (
     NOTE_ACCESS_LIST_RESTART,
     NOTE_DOMAIN_DENY,
     NOTE_DOMAIN_RULES,
-    NOTE_GLOBAL_IP,
     NOTE_NOT_IN_ADMIN_UI,
     WARN_HIDDEN,
     WARN_RULE_HIDDEN,
@@ -74,51 +73,63 @@ TOOLS = (
 )
 PRIVATE_ACCESS = "vpn.server.routing.private_access"
 MSG_NO_DEFAULT_VIA = (
-    "Refused: give via (route or nat) for every new entry: the server setting "
-    f"{PRIVATE_ACCESS} is {{value}}, so there is no default."
+    "Action blocked: Specify `via` (`route` or `nat`) for each new entry. Because "
+    f"the server setting `{PRIVATE_ACCESS}` is set to `{{value}}`, no default "
+    "method applies."
 )
 MSG_DEFAULT_OWNER = (
-    f"Refused: {DEFAULT_RECORD} is not a user or group, and Access Server does not "
-    f"return an access list written for it. {NOTE_GLOBAL_IP}"
+    f"Action blocked: `{DEFAULT_RECORD}` is neither a user nor a group, so OpenVPN "
+    "Access Server does not return an access list for it. Global IP and subnet "
+    "rules are configured as server settings rather than access lists. To view "
+    "these rules, read `vpn.server.routing.private_network.0`, `.1`, and "
+    "subsequent keys along with `vpn.server.routing.routed_subnets.0`, `.1`, and "
+    f"subsequent keys, and `{PRIVATE_ACCESS}` using `get_status_overview`."
 )
-RESTART_EFFECT = "takes effect only after a warm restart (warm_restart)"
+RESTART_EFFECT = (
+    "This change takes effect only after you perform a warm restart (`warm_restart`)."
+)
 MSG_RULESET_NO_OWNER = (
-    "Refused: a new rule set needs an owner (owners or all_users): Access Server "
-    "does not list a rule set without an owner."
+    "Action blocked: A new rule set requires an owner (`owners` or "
+    "`all_users`), because OpenVPN Access Server does not list rule sets "
+    "without an assigned owner."
 )
 MSG_RULESET_USE_ASSIGN = (
-    "Refused: owners, all_users and position are for a new rule set. To change who "
-    "has rule set {id}, use assign_access_ruleset."
+    "Action blocked: The `owners`, `all_users`, and `position` parameters apply "
+    "only when creating a new rule set. To change which users or groups are "
+    "assigned to rule set `{id}`, use `assign_access_ruleset`."
 )
 MSG_DEFAULT_AS_OWNER = (
-    f"Refused: {DEFAULT_RECORD} is not a user or group; for a rule set of all users "
-    "give all_users=true."
+    f"Action blocked: `{DEFAULT_RECORD}` is neither a user nor a group. To create a "
+    "rule set for all users, specify `all_users=true`."
 )
 MSG_RULESET_NOTHING = (
-    "Refused: nothing to change; rule set {id} already has this name and comment."
+    "Action blocked: No changes were made because rule set `{id}` already uses "
+    "this name and comment."
 )
 MSG_POSITION_TAKEN = (
-    "Refused: {owner} already has rule set {name} (id {id}) at position {position}, "
-    "and which of two rule sets at one position applies first is not known. Give "
-    "another position."
+    "Action blocked: `{owner}` already has rule set `{name}` (ID `{id}`) "
+    "assigned at position `{position}`, and evaluation priority between two "
+    "rule sets at the same position is undefined. Specify a different position."
 )
 MSG_RULESET_UNLISTED = (
-    "Refused: rule set {id} has no owner, so Access Server does not show its name "
-    "and comment. Give it an owner with assign_access_ruleset first, or delete it "
-    "with delete_access_rulesets."
+    "Action blocked: Rule set `{id}` has no assigned owner, so OpenVPN Access "
+    "Server does not display its name and comment. Assign an owner using "
+    "`assign_access_ruleset` first, or delete the rule set using "
+    "`delete_access_rulesets`."
 )
 MSG_UNASSIGN_POSITION = (
-    "Refused: position is for giving a rule set, not for taking it away."
+    "Action blocked: The `position` parameter applies only when assigning a "
+    "rule set, not when removing one."
 )
 MAX_RULESET_NAME = 128
 MAX_RULESET_COMMENT = 200
 MSG_RULESET_NAME = (
-    f"Refused: a rule set name is 1 to {MAX_RULESET_NAME} printable characters on "
-    "one line."
+    f"Action blocked: A rule set name must be between 1 and {MAX_RULESET_NAME} "
+    "printable characters on a single line."
 )
 MSG_RULESET_COMMENT = (
-    f"Refused: a comment is at most {MAX_RULESET_COMMENT} printable characters on "
-    "one line."
+    f"Action blocked: A comment can contain a maximum of {MAX_RULESET_COMMENT} "
+    "printable characters on a single line."
 )
 # Of the rule sets of one owner the lower position applies first (measured); a new
 # one goes after the last, one step further.
@@ -136,15 +147,16 @@ PHRASES = {
 # 3.2.4); the Admin UI writes the address "*." this way. A literal "*" matches nothing.
 EVERY_NAME = ""
 MSG_EVERY_NAME_TYPE = (
-    "* means every name, which Access Server matches only with match_type "
-    "domain_or_subdomain"
+    "`*` matches all names, which OpenVPN Access Server evaluates only when "
+    "`match_type` is set to `domain_or_subdomain`"
 )
 MSG_NO_RULE_CHANGE = (
-    "Refused: nothing to change. Give at least one rule to add, update or delete."
+    "Action blocked: No changes were requested. Specify at least one rule to "
+    "add, update, or delete."
 )
 MSG_BYPASS = (
-    "bypass answers the name with its real address and opens nothing through the "
-    "VPN for it (measured with a full tunnel)."
+    "`bypass` resolves the name to its real IP address and does not send its "
+    "traffic through the VPN (verified with full-tunnel clients)."
 )
 _LABEL = re.compile(r"[a-z0-9-]{1,63}")
 IcmpType = Literal[ICMP_TYPES]  # type: ignore[valid-type]

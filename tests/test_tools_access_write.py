@@ -25,7 +25,7 @@ from as_mcp_server.texts import (
     NOTE_NOT_IN_ADMIN_UI,
     WARN_HIDDEN,
 )
-from as_mcp_server.tools_access_write import MSG_NO_DEFAULT_VIA
+from as_mcp_server.tools_access_write import MSG_NO_DEFAULT_VIA, RESTART_EFFECT
 from as_mcp_server.versions import untested_refusal
 from as_mcp_server.writes import MSG_CHANGED
 from tests.conftest import LOGIN, MODES, Router, body_of, call_tool
@@ -241,7 +241,7 @@ async def test_the_preview_shows_the_list_after_the_change_in_order(
         "      1. deny 10.0.0.5/32 (route)\n"
         "      2. allow 10.0.0.0/24 (route)"
     ) in text
-    assert "takes effect only after a warm restart" in text.splitlines()[2]
+    assert RESTART_EFFECT in text.splitlines()[2]
 
 
 async def test_forty_services_are_shown_in_full(tmp_path: Path) -> None:

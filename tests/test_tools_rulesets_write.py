@@ -373,9 +373,9 @@ async def test_a_position_another_rule_set_of_the_owner_has_is_refused(
     with pytest.raises(ToolError) as error:
         await server.save({"name": "Web", "owners": ["staff"], "position": 100})
     assert str(error.value) == (
-        "Refused: staff already has rule set Staff web (id 1) at position 100, and "
-        "which of two rule sets at one position applies first is not known. Give "
-        "another position."
+        "Action blocked: `staff` already has rule set `Staff web` (ID `1`) assigned "
+        "at position `100`, and evaluation priority between two rule sets at the "
+        "same position is undefined. Specify a different position."
     )
     assert server.writes() == []
 
@@ -404,7 +404,8 @@ async def test_a_comment_with_a_line_break_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ToolError) as error:
         await server.save({"name": "Web", "comment": "a\nb", "owners": ["alice"]})
     assert str(error.value) == (
-        "Refused: a comment is at most 200 printable characters on one line."
+        "Action blocked: A comment can contain a maximum of 200 printable characters "
+        "on a single line."
     )
 
 
@@ -786,7 +787,8 @@ async def test_a_position_another_rule_set_of_the_owner_has_is_refused_too(
     with pytest.raises(ToolError) as error:
         await server.assign({"ruleset_id": 1, "owners": ["alice"], "position": 300})
     assert str(error.value).startswith(
-        "Refused: alice already has rule set Mail (id 5) at position 300"
+        "Action blocked: `alice` already has rule set `Mail` (ID `5`) assigned at "
+        "position `300`"
     )
 
 
@@ -891,7 +893,8 @@ async def test_a_position_with_unassign_is_refused(tmp_path: Path) -> None:
             {"ruleset_id": 1, "owners": ["alice"], "unassign": True, "position": 5}
         )
     assert str(error.value) == (
-        "Refused: position is for giving a rule set, not for taking it away."
+        "Action blocked: The `position` parameter applies only when assigning a rule "
+        "set, not when removing one."
     )
 
 
@@ -1057,7 +1060,7 @@ async def test_every_name_takes_no_other_match_type(tmp_path: Path) -> None:
                 "add": [{"domain": "*", "action": "nat", "match_type": "domain"}],
             }
         )
-    assert "* means every name" in str(error.value)
+    assert "`*` matches all names" in str(error.value)
     assert server.writes() == []
 
 

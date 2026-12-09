@@ -56,7 +56,8 @@ def test_the_untested_refusal_names_both_minor_versions(
 ) -> None:
     monkeypatch.setattr("as_mcp_server.versions.__version__", "0.3.0")
     assert untested_refusal("3.3.1") == (
-        "Refused: Access Server 3.3 is not on the tested list of as-mcp-server 0.3, "
-        "and access lists are changed only on tested versions. Make the change in "
-        "the Admin UI."
+        "Action blocked: OpenVPN Access Server `3.3` is not on the supported version "
+        "list for `as-mcp-server` `0.3`, and access control rules can be modified "
+        "only on tested versions. To apply this change, update the settings in the "
+        "OpenVPN Access Server Admin UI."
     )
