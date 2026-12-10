@@ -6,8 +6,8 @@ through its Web API. By default it is **read-only**: it answers questions such a
 healthy", "who is connected", "who failed to log in today", "what can user X reach" and never
 changes anything on the server. Since 0.3.0 an administrator can switch on **write mode**
 (users and groups, passwords and MFA resets, connection profiles, access lists and domain
-rules, block and disconnect), where every change is shown for approval first; see
-[Write mode](#write-mode).
+rules, block and disconnect), where a change is shown for approval before it is written,
+unless you also switch on automatic approval; see [Write mode](#write-mode).
 
 It runs on your machine, is started by your agent, and talks to Access Server with your own
 admin credentials. Nothing is hosted by anyone else.

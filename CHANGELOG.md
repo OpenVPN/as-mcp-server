@@ -8,8 +8,9 @@ All notable changes to this project are documented here. The format follows
 ## [0.3.0] - 2026-12-10
 
 The first release with write mode: an administrator can let the agent change users, groups,
-connection profiles, sessions, access lists and domain rules. It is off by default, and every
-change is shown for approval first. No 0.2.0 was published; this section lists everything
+connection profiles, sessions, access lists and domain rules. It is off by default. A change
+is shown for approval before it is written; automatic approval, a separate setting with hard
+limits, writes without the question. No 0.2.0 was published; this section lists everything
 that changed since 0.1.0.
 
 ### Added
