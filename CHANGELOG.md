@@ -5,13 +5,109 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.3.0] - unreleased
+## [0.3.0] - 2026-12-10
 
-The first public release with write mode: it ships the write mode of 0.2.0 (below) and adds
-access lists, domain rules, password and MFA resets, blocking a group and taking a user out of
-its group.
+The first release with write mode: an administrator can let the agent change users, groups,
+connection profiles, sessions, access lists and domain rules. It is off by default, and every
+change is shown for approval first. No 0.2.0 was published; this section lists everything
+that changed since 0.1.0.
 
 ### Added
+
+Write mode and approval:
+- Setting `OPENVPN_AS_WRITE_TOOLS` (default `false`): `true` registers twenty-one more tools.
+  `OPENVPN_AS_APPROVAL` (`prompt` or `auto`) and `OPENVPN_AS_OUTPUT_DIR`. The first two are
+  shown by `connection_info` and `as-mcp-server check`.
+- The approval question: before a change is written the server shows the server, the action,
+  every target with `before -> after` and the side effects, and asks through MCP elicitation.
+  Its first three lines carry the server, the action with the count and the first names, and
+  the totals or the change itself (`Total: admin false -> true`), because some apps show no
+  more than that. For several items it says "K of N items need attention" right under the
+  action line, followed by the warnings. A line under an item holds up to 1200 characters,
+  and a list in it ends with "and N more" when it does not fit. The yes/no field has the
+  default "no".
+- The answer is bound to the call and to the state that was shown. The state is read again
+  right before the write; if it changed while the question was open, nothing is written
+  ("Changed on the server since the preview; nothing was written."). The state includes the
+  values a user or a group inherits from the server, the members of a group in
+  `update_group` (shown as `members` in `before` and `after`), the members of a group that
+  set `deny=false` themselves in `block_group` (`members_with_own_deny_false`), every entry
+  of an access list in full (`access_list_digest`), and the account the server signs in
+  with: its group and its nine values, each with where it comes from.
+- An app that cannot show the approval question gets a fixed message and nothing changes.
+  For a change that automatic mode refuses too, the message says that automatic mode does
+  not help, gives the reason, and points to an app that asks or to the Admin UI. An answer
+  that comes more than 10 minutes after the question changes nothing and says what to do.
+- Automatic approval (`OPENVPN_AS_APPROVAL=auto`) with hard limits: nobody becomes an
+  administrator, MFA is not switched off, no authentication method is changed, no user is
+  created with a method other than the one it would inherit, autologin is not switched on,
+  no autologin profile or link is created, MFA is not switched on for the account the server
+  signs in with. It refuses every delete of a user, a group or connection profiles
+  (`delete_user`, `delete_group`, `delete_connection_profiles`), because a delete cannot be
+  taken back; blocking stays possible. It refuses the access tools and the two resets.
+- The account the server signs in with cannot be deleted, blocked, demoted, moved to another
+  group, taken out of its group, switched to another authentication method or given a
+  password or MFA reset, also not through its group. It is recognised without looking at
+  letter case. Switching MFA on for it brings a warning that the next sign-in will need an
+  MFA code.
+- List calls: up to 100 items with one approval, every item checked before anything is
+  written, a result per item, nothing repeated after a timeout. A list is refused as a whole
+  when one of its items changed while the question was open; items written before a failure
+  are not rolled back.
+- Writes take turns: the as-mcp-server processes of one computer that share the config dir
+  write to the same Access Server one after another (a file lock, freed when a process
+  ends). A process that waits longer than 60 seconds writes nothing and says so.
+- An audit log, `<config dir>/audit.jsonl`: one line per item for every change the server
+  tried, refused or saw cancelled. A call whose arguments are invalid by themselves (for
+  example more than 100 items) leaves no line. The line of an approval answer that came too
+  late, or belongs to no question, names the tool and holds no arguments.
+- Files in the output folder are readable by their owner only. The part of a file name that
+  comes from a user name keeps letters, digits, `.`, `_` and `-`, and is cut at 160 bytes. A
+  relative `OPENVPN_AS_OUTPUT_DIR` is made a full path from the working directory of the
+  server process, and the tools return full paths.
+
+Users, groups and sessions:
+- Users: `create_user` (a list; an optional generated password goes to a file, a password is
+  never a parameter), `update_user` (one change for a list of users, a move to another
+  group, `reset_to_inherited`, `remove_from_all_groups=true`; `deny=true` is refused in
+  favour of `block_user`) and `delete_user` (profiles, the user, then the user's running
+  sessions, which Access Server would leave connected).
+- Groups: `create_group`, `update_group` and `delete_group`. Access Server refuses the VPN
+  connections of the members of a new group until it is restarted; `create_group` says so
+  before and after the change. `update_group(deny=true)` is refused in favour of
+  `block_group`.
+- `block_user` sets `deny` and then disconnects the user's running sessions, because Access
+  Server does not end a running session when a user is blocked; it reports a session that
+  is still connected. `deny` alone refuses both new VPN connections and the sign-in to the
+  web interface; `deny_web` is left as it is (measured on 3.1.0 and 3.2.4).
+- `block_group`: `deny` on a group, then the running sessions of the members it blocks are
+  disconnected; a member with its own `deny=false` stays connected and is named. The group
+  of the account the server signs in with is refused before the question.
+- `disconnect_vpn_sessions` takes usernames or single sessions and does not block. The text
+  shown to the VPN user is fixed.
+- `reset_user_password`: a new generated password per local user, saved to a file; the old
+  one stops working at once, a running VPN session stays connected.
+- `reset_user_mfa`: the user sets up MFA again at the next sign-in; the new secret that
+  Access Server returns is dropped. A name without a user record is refused before the
+  request, because Access Server would create a record for it.
+- A change that blocks a user without disconnecting them (a move into a blocked group, a
+  reset of `deny`) names the connected users in the approval text and in `warnings`.
+- `update_user` that moves a connected user to another group says that the running session
+  keeps the old access until it ends; a restart does not move a running session to the new
+  group (measured on 3.1.0 and 3.2.4). It warns when a user with an access list of its own
+  changes group: Access Server keeps giving the user an address from the pool it had until a
+  warm restart, also at new connections.
+
+Connection profiles:
+- `create_connection_profile`, `create_profile_download_link` and
+  `delete_connection_profiles`. A profile or a link is saved to a file in the output folder
+  and the tool returns the path, never the content. The file name carries the kind of
+  profile, in the words of the Admin UI (`profile-userlocked-` or `profile-autologin-`). A
+  download link is what Access Server calls a Token URL. A name that is not an existing user
+  is refused (Access Server itself would issue a profile to a group name or an unknown
+  name). Download links are limited to 7 days and 5 uses (`autologin`: 24 hours and 5 uses).
+
+Access lists and domain rules:
 - `modify_access_list`: add or remove IPv4 access-list entries (class `route` or `nat`) of one
   user or group in one request. Access Server applies the first entry that matches, so a
   narrower entry goes in front of a wider one; the approval question shows the order after
@@ -25,254 +121,89 @@ its group.
   match types `domain`, `subdomain` and `domain_or_subdomain`) and `delete_access_rulesets`. A
   rule with `deny` carries the note that it does not block the address of the host. The domain
   `*` (or `*.`) means every name, written as the Admin UI writes `*.`; a rule behind it in the
-  same rule set is named as one that has no effect.
-- `block_group`: `deny` on a group, then the running sessions of the members it blocks are
-  disconnected; a member with its own `deny=false` stays connected and is named. The group of
-  the account the server signs in with is refused before the question: Access Server does not
-  let an account block its own group.
-- `reset_user_password`: a new generated password per local user, saved to a file; the old
-  one stops working at once, a running VPN session stays connected.
-- `reset_user_mfa`: the user sets up MFA again at the next sign-in; the new secret that
-  Access Server returns is dropped. A name without a user record is refused before the
-  request, because Access Server would create a record for it.
-- `update_user(remove_from_all_groups=true)`: leaves users in no group at all; the server values
-  apply from the next VPN connection.
-- Automatic approval mode refuses every delete of a user, a group or connection profiles
-  (`delete_user`, `delete_group`, `delete_connection_profiles`): a delete cannot be taken
-  back. Blocking stays possible.
-- Automatic approval mode refuses the access tools and the two resets. The account the
-  server signs in with cannot get a password or MFA reset or be taken out of its group.
-- `create_support_report` writes one audit line per report (`applied` or `failed`).
-- Clusters: a node lists and disconnects only its own VPN clients, so the server now asks
-  every node through the one it is signed in to. `get_active_vpn_connections` returns the
-  clients of every node, each with `node`, and names a node that did not answer in
-  `nodes_not_answering`. `block_user`, `block_group`, `delete_user` and
-  `disconnect_vpn_sessions` end the sessions on every node; when a node does not answer the
-  result is partial and names it. A single session in `disconnect_vpn_sessions` takes
-  `node`, required in a cluster. `warm_restart` restarts every node, one item per node, and
-  names a node that does not answer. A user whose session may be on a silent node is not
-  called disconnected: `disconnect_vpn_sessions` refuses and names the node. A server that
-  is in no cluster behaves as before.
-
-### Changed
-- An app that cannot show the approval question (Claude Desktop) is no longer told to set
-  `OPENVPN_AS_APPROVAL=auto` for a change that automatic mode refuses too: the answer says
-  that automatic mode does not help, gives the reason, and points to an app that asks or to
-  the Admin UI.
+  same rule set is named as one that has no effect. `save_access_ruleset` deletes a new rule
+  set again when it cannot give it to its owners; this delete has its own audit line.
 - A change that writes what the Admin UI does not show (a deny entry of an access list, a
   domain rule of type `subdomain` or with the action `deny` or `bypass`) says so in the
   approval question and the result, and that `sacli` shows it.
-- `update_group(deny=true)` is refused: use `block_group`, which also disconnects the members'
-  sessions. `deny=false` and `reset_to_inherited` work as before.
-- `update_user` warns when a user with an access list of its own changes group (moved, taken
-  out, put into one): Access Server keeps giving the user an address from the pool it had
-  until a warm restart, also at new connections (measured on 3.1.0 and 3.2.4).
-- `warm_restart`, the server instructions and the README name the three changes that wait
-  for a warm restart: a new group, a changed access list, and the address pool of a user
-  with an access list of its own whose group changed. Domain rules do not wait for one.
-  Before, `warm_restart` said "access rules" and that a moved user never needs a restart.
-- Writes take turns across processes: the as-mcp-server processes of one computer that
-  share the config dir write to the same Access Server one after another (a file lock, freed
-  when a process ends). A process that waits longer than 60 seconds writes nothing and says
-  so. Before, only the calls inside one process took turns.
-- `save_access_ruleset` deletes a new rule set again when it cannot give it to its owners.
-  This delete now has its own line in `audit.jsonl`: target `rule set <id>`, outcome
-  `applied`, `failed` or `unknown_after_timeout`, and the same `batch_id` as the line of the
-  save. Before, the id was only inside the error text of the failed save.
-- The audit line of an approval answer that came too late, or belongs to no question, names
-  the tool and holds no arguments. Before, it held the arguments as the client sent them, so
-  a `login` call with a code left the code in `audit.jsonl`. Such a call for a tool the
-  server does not have gets the protocol error as it is and leaves no line.
-- The values that a user or a group inherits from the server are part of what you approve,
-  for every write tool. They are read again right before the write; if one of them changed
-  while the question was open, nothing is written ("Changed on the server since the
-  preview; nothing was written."). Before, `create_user` and `create_group` showed
-  `admin: false`, and a server default changed to `true` in the meantime made the new
-  record an administrator.
-- `update_group` reads the members of the group, and they are part of what you approve;
-  the result shows them as `members` in `before` and `after`. If someone joins or leaves
-  the group while the question is open, nothing is written. Before, a user who joined in
-  the meantime got the new values of the group, and with an app of the older MCP protocol
-  the account the server signs in with could be moved into the group and be locked out.
-- The account the server signs in with is part of what you approve, for every write tool:
-  its group and its nine values, each with where it comes from. If it changed while the
-  question was open, nothing is written. Before, with an app of the older MCP protocol, an
-  `update_group` on the group of this account could lock the account out when it stopped
-  setting `deny_web` itself in the meantime.
-- `block_group` names the members that set `deny=false` themselves as part of what you
-  approve; the result shows them as `members_with_own_deny_false` in `before` and `after`.
-  Before, a member that started to follow the group while the question was open was
-  blocked although the question said it would not be, and with an app of the older MCP
-  protocol it kept its VPN session.
-- `modify_access_list` compares every entry in full before the write; the result shows a
-  short `access_list_digest` in `before` and `after`. A line of the list shortens a long
-  list of services, so a change behind the shown ones went unnoticed, and with an app of
-  the older MCP protocol the write put the old entry back.
-- `block_user` says in its description that `deny` alone refuses both new VPN connections
-  and the sign-in to the web interface, and that `deny_web` is left as it is (measured on
-  3.1.0 and 3.2.4). Before, an agent could read the unchanged `deny_web` as a mistake.
-- A partial result of `block_user`, `block_group` or `delete_user` that tells the agent to
-  call `disconnect_vpn_sessions` also says what the answer "no active VPN session" of that
-  tool means: the user is already disconnected.
-- A call with more than 100 items leaves no line in the audit log, like every call whose
-  arguments are invalid by themselves. Before, the tools of 0.2.0 wrote one line `failed`
-  for it and the new tools none.
-- The approval question for several items says "K of N items need attention" right under the
-  action line, followed by the warnings, so apps that show three lines show them.
-- The approval question no longer cuts a line under an item at 300 characters without saying
-  so: such a line holds up to 1200 characters, and a list in it (services of an access-list
-  entry, owners of a rule set) ends with "and N more" when it does not fit.
-- The server instructions of write mode name `block_group`, the warm restart after an
-  access-list change, and that a domain rule with `deny` does not block an address.
-- `requires-python` is `>=3.12,<3.15`: some dependencies have no Windows build for Python
-  3.15, and an install there failed.
-- README, as tested for this release: OpenCode 1.x is set up by hand, because with OpenCode
-  1.19.6 `opencode mcp add` wrote a file that OpenCode refuses, and it does not show the
-  approval question; Claude Desktop 18.19841.1 stops waiting for a tool after about 140
-  seconds and a slow support report is then not saved; VS Code 1.149.0 shows the approval
-  question as Markdown, so a name can look different from the stored one (also in
-  SECURITY.md); uv may run the server on Python 3.15 although it is not supported.
 
-### Fixed
-
-- Two servers that save their first file to the same new output folder at the same moment
-  no longer fail with `Cannot write to the output folder ...: File exists` or `it is not a
-  directory`. Nothing was created on Access Server in that case, and a second try worked.
-- `create_support_report` no longer saves a private key that Access Server leaves in the
-  report. Access Server prints `acme.internal.private_key` and
-  `acme.internal.cert_private_key` (a server with a Let's Encrypt certificate) in clear,
-  while it replaces other secrets with `[redacted]`. Now the value of a setting whose name
-  says private key, and every PEM block of a private key, is replaced with
-  `[redacted by as-mcp-server]` before the file is written. The description of the tool
-  says so.
-
-## [0.2.0] - unreleased
-
-Not published on PyPI; its content ships in 0.3.0.
-
-Write mode: an administrator can let the agent change users, groups, connection profiles
-and sessions. It is off by default, and every change is shown for approval first.
-
-### Added
-- Setting `OPENVPN_AS_WRITE_TOOLS` (default `false`): `true` registers thirteen more tools.
-  `OPENVPN_AS_APPROVAL` (`prompt` or `auto`) and `OPENVPN_AS_OUTPUT_DIR`. The first two are
-  shown by `connection_info` and `as-mcp-server check`.
-- The approval question: before a change is written the server shows the server, the action,
-  every target with `before -> after` and the side effects, and asks through MCP elicitation.
-  Its first three lines carry the server, the action with the count and the first names, and
-  the totals, because some apps show no more than that.
-  The answer is bound to the call and to the state that was shown; a changed state is read
-  again and refused. An app that cannot ask gets a fixed message and nothing changes.
-- Automatic approval (`OPENVPN_AS_APPROVAL=auto`) with hard limits: nobody becomes an
-  administrator, MFA is not switched off, no authentication method is changed, no user is
-  created with a method other than the one it would inherit, autologin is
-  not switched on, no autologin profile or link is created.
-- The account the server signs in with cannot be deleted, blocked, demoted, moved to another
-  group or switched to another authentication method, also not through its group.
-- Connection profiles: `create_connection_profile`, `create_profile_download_link` and
-  `delete_connection_profiles`. A profile or a link is saved to a file in the output folder
-  (readable by its owner only) and the tool returns the path, never the content. The file
-  name carries the kind of profile, in the words of the Admin UI (`profile-userlocked-` or
-  `profile-autologin-`). A download link is what Access Server calls a Token URL. A name that
-  is not an existing user is refused (Access Server itself would issue a profile to a group
-  name or an unknown name). Download links are limited to 7 days and 5 uses (`autologin`: 24
-  hours and 5 uses).
-- Files in the output folder: the part of a file name that comes from a user name keeps
-  letters, digits, `.`, `_` and `-`, and is cut at 160 bytes, so a long name in a non-Latin
-  script still gives a file name the file system accepts. A relative
-  `OPENVPN_AS_OUTPUT_DIR` is made a full path from the working directory of the server
-  process, and the tools return full paths.
-- Sessions: `block_user` sets `deny` and then disconnects the user's running sessions,
-  because Access Server does not end a running session when a user is blocked; it reports a
-  session that is still connected. `disconnect_vpn_sessions` takes usernames or single
-  sessions and does not block. The text shown to the VPN user is fixed.
-- Users: `create_user` (a list; an optional generated password goes to a file, a password is
-  never a parameter), `update_user` (one change for a list of users, a move to another
-  group, `reset_to_inherited`; `deny=true` is refused in favour of `block_user`) and
-  `delete_user` (profiles, the user, then the user's running sessions, which Access Server
-  would leave connected).
-- Groups: `create_group`, `update_group` and `delete_group`. Access Server refuses the VPN
-  connections of the members of a new group until it is restarted; `create_group` says so
-  before and after the change.
-- A change that blocks a user without disconnecting them (a move into a blocked group, a
-  reset of `deny`, a block set on a group) names the connected users in the approval text
-  and in `warnings`.
-- `create_support_report`, registered only in write mode: saves the Access Server support
-  report to a file and returns the path and the size, never the text. It changes nothing and
-  asks no approval; the request may take up to 5 minutes.
-- List calls: up to 100 items with one approval, every item checked before anything is
-  written, a result per item, nothing repeated after a timeout.
-- An audit log, `<config dir>/audit.jsonl`: one line per item for every change the server
-  tried, refused or saw cancelled.
-- A 404 that names a missing object quotes Access Server instead of pointing at the server
-  version.
-- Two read tools, always on: `list_connection_profiles` (who holds which connection profile;
-  never the profile file or its key; serials are strings of digits) and `list_access_lists`
-  (IPv4 access lists of users and groups, with a note that the global IP/subnet rules are
-  server settings read with `get_status_overview`, and that IPv6 access lists are not
-  returned by the API).
-- `warm_restart`: a warm restart of Access Server, for a new group. No other tool restarts
-  the server. It asks for approval in every mode, also with `OPENVPN_AS_APPROVAL=auto`, and
-  the question says how many VPN clients are connected.
+Restart, clusters and reports:
+- `warm_restart`: a warm restart of Access Server. No other tool restarts the server. It
+  asks for approval in every mode, also with `OPENVPN_AS_APPROVAL=auto`, and the question
+  says how many VPN clients are connected. Three changes wait for a warm restart: a new
+  group, a changed access list, and the address pool of a user with an access list of its
+  own whose group changed. Domain rules do not wait for one.
 - The server remembers the groups it created since the last restart
   (`<config dir>/fresh_groups.json`, kept between sessions, cleared by a restart made
   anywhere). `create_user` and `update_user` that put a user into such a group say that the
   user cannot connect until a warm restart; in automatic approval mode they are refused. A
   group created in the Admin UI is not known and gets no warning. A group deleted with
   `delete_group` and created again under the same name before any restart is not treated
-  as new: Access Server still accepts its members (measured on 3.1.0 and 3.2.4). The
-  question and the result of `create_group` say that Access Server keeps the access rules
-  of the deleted group until a warm restart.
-- `update_user` that moves a connected user to another group says that the running session
-  keeps the old access until it ends. A restart does not move a running session to the new
-  group (measured on 3.1.0 and 3.2.4); after other changes, such as access rules, a warm
-  restart can still reconnect a user.
+  as new: Access Server still accepts its members (measured on 3.1.0 and 3.2.4), and keeps
+  the access rules of the deleted group until a warm restart; `create_group` says so.
+- Clusters: a node lists and disconnects only its own VPN clients, so the server asks every
+  node through the one it is signed in to. `get_active_vpn_connections` returns the clients
+  of every node, each with `node`, and names a node that did not answer in
+  `nodes_not_answering`. `block_user`, `block_group`, `delete_user` and
+  `disconnect_vpn_sessions` end the sessions on every node; when a node does not answer the
+  result is partial and names it. A single session in `disconnect_vpn_sessions` takes
+  `node`, required in a cluster. `warm_restart` restarts every node, one item per node, and
+  names a node that does not answer. A user whose session may be on a silent node is not
+  called disconnected: `disconnect_vpn_sessions` refuses and names the node. A server that
+  is in no cluster behaves as in 0.1.0.
+- `create_support_report`, registered only in write mode: saves the Access Server support
+  report to a file and returns the path and the size, never the text. It changes nothing on
+  the server and asks no approval; the request may take up to 5 minutes. It writes one audit
+  line per report. Access Server leaves two private keys in the report in clear
+  (`acme.internal.private_key` and `acme.internal.cert_private_key`, on a server with a
+  Let's Encrypt certificate): the value of a setting whose name says private key, and every
+  PEM block of a private key, is replaced with `[redacted by as-mcp-server]` before the file
+  is written.
+
+Read tools, always on:
+- `list_connection_profiles` (who holds which connection profile; never the profile file or
+  its key; serials are strings of digits) and `list_access_lists` (IPv4 access lists of
+  users and groups, with a note that the global IP/subnet rules are server settings read
+  with `get_status_overview`, and that IPv6 access lists are not returned by the API).
+- A 404 that names a missing object quotes Access Server instead of pointing at the server
+  version.
 - `docs/testing.md`: the manual checklist for the approval question in real apps.
 
 ### Changed
-- In automatic approval mode `delete_group` is refused when a member would lose MFA, a
-  block or its authentication method with the group. A person can still approve it.
-- Switching MFA on for the account as-mcp-server signs in with (directly or through its
-  group) is refused in automatic approval mode, and the approval question warns that the
-  next sign-in will need an MFA code.
-- The server instructions for "what can user X reach" now send the agent to
+- The thirteen tools of 0.1.0 are unchanged, in both modes, except three:
+  `get_active_vpn_connections` in a cluster returns the clients of every node (see above);
+  the description of `get_server_info` says that its hostname is the machine's name and that
+  the address VPN clients connect to is the configuration key `host.name`; the description
+  of `list_users` says that access lists are not part of its answer and names
+  `list_access_lists`.
+- The server instructions for "what can user X reach" send the agent to
   `get_status_overview` for the global IP/subnet rules (the configuration keys
   `vpn.server.routing.private_network.<N>`, `vpn.server.routing.routed_subnets.<N>` and
-  `vpn.server.routing.private_access`)
-  instead of to the Admin UI.
-- The thirteen tools of 0.1.0 are unchanged, in both modes, except two descriptions:
-  `get_server_info` now says that its hostname is the machine's name and that the address
-  VPN clients connect to is the configuration key `host.name` (an agent answered "what is
-  the host name" with the container name); `list_users` now says that access lists are not
-  part of its answer and names `list_access_lists`.
-- The yes/no field of the approval question has the default "no". An app that puts its
-  selector on the default (Codex put it on "True", so Enter approved) now starts on "no".
-- README: `opencode mcp add` writes `opencode.json` in the current folder, not the file in
-  `~/.config/opencode`; and a warning not to put the password into that file.
-- The approval question of `update_user` and `update_group` shows the change in its third
-  line (`Total: admin false -> true`), so that it is visible in apps that show only three
-  lines.
+  `vpn.server.routing.private_access`) instead of to the Admin UI.
 - The server instructions and README said that five failed logins lock an account. Measured
   on 3.1.0 and 3.2.4: the sixth one does. The instructions now say "more than five".
 - `as-mcp-server --help` and the package description no longer call the server read-only:
   it is read-only until `OPENVPN_AS_WRITE_TOOLS=true`.
-- README: Claude Desktop stops waiting for a tool after about 80 seconds, so a slow
-  `create_support_report` shows no result there although the file is saved; and where
-  OpenCode keeps a project entry and a user entry.
-- README no longer promises the per-request `DEBUG` lines in the MCP log file of Claude
-  Code: that file keeps only what the server wrote while it started.
-- README says that the own account is recognised without looking at letter case, and that a
-  list is refused as a whole when one of its items changed while the approval question was
-  open; items written before a failure are not rolled back.
+- `requires-python` is `>=3.12,<3.15`: some dependencies have no Windows build for Python
+  3.15, and an install there failed.
 - An Access Server version that cannot be read is treated as below the supported minimum.
 - FastMCP 4.1 or newer is required.
 - Tested on Access Server 3.1.0 and 3.2.4.
+- README, as tested for this release: `opencode mcp add` writes `opencode.json` in the
+  current folder, not the file in `~/.config/opencode`, and OpenCode 1.x is set up by hand,
+  because with OpenCode 1.19.6 the command wrote a file that OpenCode refuses, and it does
+  not show the approval question; a warning not to put the password into that file; Claude
+  Desktop 18.19841.1 stops waiting for a tool after about 140 seconds and a slow support
+  report is then not saved; VS Code 1.149.0 shows the approval question as Markdown, so a
+  name can look different from the stored one (also in SECURITY.md); uv may run the server
+  on Python 3.15 although it is not supported.
+- README no longer promises the per-request `DEBUG` lines in the MCP log file of Claude
+  Code: that file keeps only what the server wrote while it started.
 
 ### Fixed
-
-- An invalid `OPENVPN_AS_*` variable (for example `OPENVPN_AS_WRITE_TOOLS=maybe` or
-  `OPENVPN_AS_APPROVAL=never`) is reported as one line that names the variable and the
-  allowed values, with exit code 1, instead of a Python traceback.
+- An invalid `OPENVPN_AS_*` variable (for example `OPENVPN_AS_LOG_LEVEL=loud`) is reported
+  as one line that names the variable and the allowed values, with exit code 1, instead of a
+  Python traceback.
 - `OPENVPN_AS_LOG_LEVEL` now sets the level of as-mcp-server's own lines only. Libraries
   log from WARNING up, so `DEBUG` no longer prints the HTTP library's lines with response
   headers, and `INFO` no longer prints full request URLs.
@@ -280,12 +211,8 @@ and sessions. It is off by default, and every change is shown for approval first
   ... </dev/null`) ended in a Python traceback when they had to ask for something. They now
   print one line that names the missing answer and exit with code 1. A password piped into
   `setup` is read without a warning.
-- A `~` at the start of `OPENVPN_AS_OUTPUT_DIR`, `OPENVPN_AS_CONFIG_DIR` or
-  `OPENVPN_AS_CA_CERT` is the home folder. It was taken as a folder named `~` before.
-- An approval answered more than 10 minutes after the question (MCP protocol 2026-07-28)
-  was turned down with the bare protocol error "Invalid or expired requestState" and left no
-  audit line. The error now says what happened and what to do, and the attempt is in the
-  audit log as `refused_no_approval`.
+- A `~` at the start of `OPENVPN_AS_CONFIG_DIR` or `OPENVPN_AS_CA_CERT` is the home folder.
+  It was taken as a folder named `~` before.
 - Every `uvx` command in the README, in `--help` and in the error messages now names the
   Python version: `uvx --python 3.13 as-mcp-server`. On a machine without Python a recent uv
   picked Python 3.15, for which two pinned dependencies have no ready-made build, and the
