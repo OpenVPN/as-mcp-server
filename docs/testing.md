@@ -63,12 +63,12 @@ required for it; the other checks need the question (11b: the refusal). It also 
 
 | App | Version | OS | Access Server | Date | Tester | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code (interactive) | | | | | | not run yet |
-| Claude Desktop | | | | | | not run yet |
-| Codex | | | | | | not run yet |
-| Cursor (optional) | | | | | | |
-| VS Code (optional) | | | | | | |
-| OpenCode (optional) | | | | | | |
+| Claude Code (interactive) | 2.1.341 | macOS 27.2 (arm64) | 3.2.4 | 2026-12-10 | QA | passed (6 n/a); a long question shows only its first 3 lines |
+| Claude Desktop | 18.19841.1 | macOS 27.2 (arm64) | 3.2.4 | 2026-12-10 | QA | passed: 6, 7, 8, 13, 20 (password reset) and 23; the others need the question, which Desktop does not show. It rewords refusals in its answer |
+| Codex | 0.175.0 | macOS 27.2 (arm64) | 3.2.4 | 2026-12-10 | QA | passed (6 n/a) |
+| Cursor (optional) | 3.31.15 | macOS 27.2 (arm64) | 3.1.0 | 2026-12-02 | QA | smoke only (create, decline, delete), passed, on an earlier build |
+| VS Code (optional) | 1.149.0 | macOS 27.2 (arm64) | 3.1.0 | 2026-12-02 | QA | smoke only (create, decline), passed, on an earlier build; VS Code also reads the Claude Desktop config, so use a different entry name |
+| OpenCode (optional) | 2.4.3 | macOS 27.2 (arm64) | 3.1.0 | 2026-12-02 | QA | smoke only (create, decline), passed, on an earlier build |
 
 Run by the developer, not a person at an app: both protocol eras over a real stdio
 connection with approve, decline, cancel and no elicitation (checks 1-4, 6, 12 as automated
