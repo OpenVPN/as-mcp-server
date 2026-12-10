@@ -155,9 +155,11 @@ Restart, clusters and reports:
 - `create_support_report`, registered only in write mode: saves the Access Server support
   report to a file and returns the path and the size, never the text. It changes nothing on
   the server and asks no approval; the request may take up to 5 minutes. It writes one audit
-  line per report. A private key found in the report (the value of a setting whose name
-  says private key, and every PEM block of a private key) is replaced with
-  `[redacted by as-mcp-server]` before the file is written.
+  line per report. Access Server up to 3.2.4 leaves two private keys in the report in clear
+  (`acme.internal.private_key` and `acme.internal.cert_private_key`, on a server with a
+  Let's Encrypt certificate): the value of a setting whose name says private key, and every
+  PEM block of a private key, is replaced with `[redacted by as-mcp-server]` before the file
+  is written.
 
 Read tools, always on:
 - `list_connection_profiles` (who holds which connection profile; never the profile file or

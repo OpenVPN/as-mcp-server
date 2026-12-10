@@ -377,8 +377,9 @@ created for your user only; files are readable by you only) and the tool returns
 A profile file is named `<date>-<time>-profile-userlocked-<user>.ovpn` or
 `<date>-<time>-profile-autologin-<user>.ovpn`, and a download link file carries the same
 two words, so the name tells the kind of profile.
-The support report is saved as Access Server returns it, with one change: a private key found
-in it is replaced with `[redacted by as-mcp-server]`.
+The support report is saved as Access Server returns it, with one change: a private key that
+Access Server leaves in it (seen up to 3.2.4 for the two `acme.internal` keys of a server
+with a Let's Encrypt certificate) is replaced with `[redacted by as-mcp-server]`.
 A `~` at the start of `OPENVPN_AS_OUTPUT_DIR` is your home folder. Give a full path: a relative
 one is taken from the working directory of the server process, which your AI app chooses. A
 folder that exists already keeps its permissions; only the files are made private.
