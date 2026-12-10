@@ -5,6 +5,8 @@ serve runs the stdio server.
 
 from __future__ import annotations
 
+import io
+import logging
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,16 @@ SERVER_INFO = ("GET", "/api/server/info")
 def config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("OPENVPN_AS_CONFIG_DIR", str(tmp_path))
     return tmp_path
+
+
+@pytest.fixture
+def no_terminal(monkeypatch: pytest.MonkeyPatch):
+    """A process without a terminal: stdin holds only the given text."""
+
+    def set_stdin(text: str) -> None:
+        monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+    return set_stdin
 
 
 @pytest.fixture
@@ -47,6 +59,7 @@ def answers(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr("builtins.input", fake_input)
     monkeypatch.setattr(cli.getpass, "getpass", fake_getpass)
+    monkeypatch.setattr(cli, "_has_terminal", lambda: True)
 
     class Answers:
         def feed(self, *values: str) -> None:
@@ -102,12 +115,12 @@ def test_setup_verifies_then_stores_profile_and_password(
     assert cli.main(["setup"]) == 0
     out = capsys.readouterr().out
     assert (
-        "Connected to Access Server 3.2.2 at https://vpn.example.com:943 as openvpn."
+        "Connected to Access Server 3.2.4 at https://vpn.example.com:943 as openvpn."
         in out
     )
     assert "password stored in the OS keyring" in out
-    assert "claude mcp add openvpn-as -- uvx as-mcp-server" in out
-    assert "gemini mcp add -s user openvpn-as uvx as-mcp-server" in out
+    assert "claude mcp add openvpn-as -- uvx --python 3.13 as-mcp-server" in out
+    assert "gemini mcp add -s user openvpn-as uvx -- --python 3.13 as-mcp-server" in out
     assert "as-mcp-server#agent-setup" in out
     assert read_profiles(config_dir) == {
         "default": Profile("https://vpn.example.com:943", "openvpn")
@@ -160,6 +173,58 @@ def test_setup_takes_flags_and_env_password_without_prompting(
     )
     assert answers.seen == []
     assert memory_keyring.store[(secrets.SERVICE_NAME, "default")] == "from-env"
+
+
+@pytest.mark.parametrize(
+    ("argv", "label"),
+    [
+        (["setup"], "Access Server URL"),
+        (["setup", "--url", "https://vpn.example.com:943"], "Admin username"),
+        (
+            ["setup", "--url", "https://vpn.example.com:943", "--username", "openvpn"],
+            "Password",
+        ),
+    ],
+)
+def test_setup_without_a_terminal_is_one_line_and_no_traceback(
+    config_dir: Path,
+    memory_keyring,
+    no_terminal,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    label: str,
+) -> None:
+    """stdin at its end, as with `</dev/null` or a job without a terminal."""
+    no_terminal("")
+    assert cli.main(argv) == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "Traceback" not in err and "Warning" not in err
+    assert err.startswith(f'error: No input for "{label}"')
+    assert "OPENVPN_AS_PASSWORD" in err
+    assert memory_keyring.store == {} and not (config_dir / "profiles.toml").exists()
+
+
+def test_a_password_piped_into_setup_is_read_without_a_warning(
+    config_dir: Path,
+    memory_keyring,
+    routed,
+    no_terminal,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    routed({})
+    no_terminal("piped-secret\n")
+    argv = ["setup", "--url", "https://vpn.example.com:943", "--username", "openvpn"]
+    assert cli.main(argv) == 0
+    captured = capsys.readouterr()
+    assert "Warning" not in captured.err and "piped-secret" not in captured.out
+    assert memory_keyring.store[(secrets.SERVICE_NAME, "default")] == "piped-secret"
+
+
+def test_a_missing_mfa_code_without_a_terminal_is_named(no_terminal) -> None:
+    """The MFA prompt of setup and check asks through the same helper."""
+    no_terminal("")
+    with pytest.raises(cli.ConfigError, match='No input for "MFA code'):
+        cli._ask("MFA code from your authenticator app")
 
 
 def test_setup_offers_existing_values_as_defaults(
@@ -219,8 +284,9 @@ def test_check_reports_url_user_server_and_sources(
     assert "URL:      https://vpn.example.com:943 (from profile)" in out
     assert "User:     openvpn (from profile); password from keyring" in out
     assert "TLS:      verified" in out
-    assert "Server:   Access Server 3.2.2 (413ca39f) on Ubuntu 24.04.4 LTS" in out
+    assert "Server:   Access Server 3.2.4 (f3c295a7) on Ubuntu 26.04.1 LTS" in out
     assert "MemoryKeyring" in out
+    assert "Writes:   off (OPENVPN_AS_WRITE_TOOLS=false)" in out
     assert "check-test-password" not in out
 
 
@@ -240,6 +306,25 @@ def test_check_warns_about_old_servers_and_insecure_tls(
     out = capsys.readouterr().out
     assert "TLS:      DISABLED (OPENVPN_AS_INSECURE=true)" in out
     assert "WARNING: Access Server 3.0.2 is below the supported minimum 3.1" in out
+
+
+def test_check_shows_write_mode_and_the_approval_setting(
+    routed, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    status, info = load_fixture("server_info")
+    routed({SERVER_INFO: (status, {**info, "version": "3.3.0"})})
+    for name, value in {
+        "URL": "https://vpn.example.com:943",
+        "USER": "openvpn",
+        "PASSWORD": "pw",
+        "WRITE_TOOLS": "true",
+        "APPROVAL": "auto",
+    }.items():
+        monkeypatch.setenv(f"OPENVPN_AS_{name}", value)
+    assert cli.main(["check"]) == 0
+    out = capsys.readouterr().out
+    assert "Writes:   on (OPENVPN_AS_WRITE_TOOLS=true), approval: auto" in out
+    assert "WARNING: Access Server 3.3 is not on the tested list" in out
 
 
 @pytest.mark.usefixtures("no_keyring")
@@ -325,3 +410,65 @@ def test_check_hides_the_answer_when_the_server_sends_no_prompt(
     answers.feed("4321")
     assert cli.main(["check"]) == 0
     assert answers.hidden == ["Second factor: "]
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "expected"),
+    [
+        ("OPENVPN_AS_WRITE_TOOLS", "maybe", "must be true or false"),
+        ("OPENVPN_AS_INSECURE", "maybe", "must be true or false"),
+        ("OPENVPN_AS_APPROVAL", "never", "must be prompt or auto"),
+        ("OPENVPN_AS_LOG_LEVEL", "LOUD", "must be DEBUG, INFO, WARNING or ERROR"),
+        ("OPENVPN_AS_TIMEOUT", "-5", "OPENVPN_AS_TIMEOUT: "),
+    ],
+)
+def test_an_invalid_variable_is_one_line_that_names_it(
+    monkeypatch: pytest.MonkeyPatch, capsys, variable: str, value: str, expected: str
+) -> None:
+    monkeypatch.setenv(variable, value)
+
+    assert cli.main(["check"]) == 1
+
+    err = capsys.readouterr().err
+    assert err.startswith(f"error: {variable}")
+    assert expected in err
+    assert len(err.splitlines()) == 1
+    assert "Traceback" not in err and value not in err.replace(variable, "")
+
+
+def test_every_invalid_variable_gets_its_own_line(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    monkeypatch.setenv("OPENVPN_AS_WRITE_TOOLS", "maybe")
+    monkeypatch.setenv("OPENVPN_AS_APPROVAL", "never")
+
+    assert cli.main([]) == 1
+
+    assert len(capsys.readouterr().err.splitlines()) == 2
+
+
+@pytest.fixture(autouse=True)
+def restored_logging():
+    root, own = logging.getLogger(), logging.getLogger("as_mcp_server")
+    before = (root.level, own.level)
+    yield
+    root.setLevel(before[0])
+    own.setLevel(before[1])
+
+
+@pytest.mark.parametrize(
+    ("level", "own", "others"),
+    [
+        ("DEBUG", logging.DEBUG, logging.WARNING),
+        ("INFO", logging.INFO, logging.WARNING),
+        ("WARNING", logging.WARNING, logging.WARNING),
+        ("ERROR", logging.ERROR, logging.ERROR),
+    ],
+)
+def test_the_log_level_is_for_our_lines_only(level: str, own: int, others: int) -> None:
+    cli.configure_logging(level)
+
+    assert logging.getLogger("as_mcp_server.client").getEffectiveLevel() == own
+    # httpcore prints response headers at DEBUG and httpx the full URL at INFO.
+    for name in ("httpcore.http11", "httpx", "asyncio", "mcp.server", "keyring"):
+        assert logging.getLogger(name).getEffectiveLevel() == others, name

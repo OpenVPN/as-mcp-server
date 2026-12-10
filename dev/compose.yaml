@@ -1,9 +1,9 @@
 # Disposable Access Server instances for the as-mcp-server dev loop.
 # Only the Admin UI / Web API port (943) is published; VPN ports are not needed for API tests.
 services:
-  as-3-2-2:
-    image: openvpn/openvpn-as:3.2.2-413ca39f-Ubuntu24
-    container_name: as-3-2-2
+  as-latest:
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    container_name: as-latest
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
@@ -12,7 +12,11 @@ services:
     ports:
       - "943:943"
     volumes:
-      - as-3-2-2-data:/openvpn
+      - as-latest-data:/openvpn
+    networks:
+      default: {}
+      probe:
+        ipv4_address: 10.77.0.2
     restart: unless-stopped
 
   # Compatibility target (minimum supported version). Start on demand:
@@ -29,6 +33,10 @@ services:
       - "944:943"
     volumes:
       - as-3-1-0-data:/openvpn
+    networks:
+      default: {}
+      probe:
+        ipv4_address: 10.77.0.3
     restart: unless-stopped
     profiles:
       - compat
@@ -44,6 +52,86 @@ services:
       - ./radius/default:/etc/raddb/sites-enabled/default:ro
     restart: unless-stopped
 
+  # Two hosts that a VPN user reaches only through an access rule: only the Access
+  # Server containers are on the probe network. Each answers ping and HTTP on 8080/8081.
+  probe-t1:
+    build: ./vpn-client3
+    image: as-mcp-dev/vpn-client3:1
+    container_name: probe-t1
+    entrypoint: ["sh", "-c", "cd /tmp && python3 -m http.server 8080 & cd /tmp && python3 -m http.server 8081 & wait"]
+    networks:
+      probe:
+        ipv4_address: 10.77.0.10
+        aliases: [t1.mcpprobe.test]
+    restart: unless-stopped
+
+  probe-t2:
+    image: as-mcp-dev/vpn-client3:1
+    container_name: probe-t2
+    entrypoint: ["sh", "-c", "cd /tmp && python3 -m http.server 8080 & cd /tmp && python3 -m http.server 8081 & wait"]
+    depends_on: [probe-t1]
+    networks:
+      probe:
+        ipv4_address: 10.77.0.11
+        aliases: [t2.mcpprobe.test]
+    restart: unless-stopped
+
+  # Cluster of two nodes with a shared MySQL database. Start on demand:
+  #   docker compose --profile cluster up -d
+  # Set-up steps (cluster create and join): dev/README.md, section "Cluster".
+  cluster-db:
+    image: mysql:8.0
+    container_name: cluster-db
+    env_file: ./.local/cluster.env
+    volumes:
+      - cluster-db-data:/var/lib/mysql
+    restart: unless-stopped
+    profiles:
+      - cluster
+
+  as-c1:
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    container_name: as-c1
+    hostname: as-c1
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - MKNOD
+    ports:
+      - "945:943"
+    volumes:
+      - as-c1-data:/openvpn
+    restart: unless-stopped
+    profiles:
+      - cluster
+
+  as-c2:
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    container_name: as-c2
+    hostname: as-c2
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - MKNOD
+    ports:
+      - "946:943"
+    volumes:
+      - as-c2-data:/openvpn
+    restart: unless-stopped
+    profiles:
+      - cluster
+
+networks:
+  probe:
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+
 volumes:
-  as-3-2-2-data:
+  as-latest-data:
   as-3-1-0-data:
+  cluster-db-data:
+  as-c1-data:
+  as-c2-data:

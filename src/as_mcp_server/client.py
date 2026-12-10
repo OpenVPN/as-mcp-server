@@ -6,9 +6,11 @@ tokens expire after 10 minutes and renew for 4 hours by default
 JavaScript-style date, so both are parsed);
 an MFA challenge is a 401 whose body carries `challenge_context` (at the top level as
 measured, or nested under `MFAChallenge` as documented), while a 401 without it is a
-refusal (a SAML-bound account, measured 2026-09-21) and never a challenge; passing
-`totp` in the first login call crashes the server (500), so the challenge/response
-endpoint is used; `users/list` returns `totp_secret` in clear text, hence `redact()`.
+refusal (a SAML-bound account, measured 2026-09-21) and never a challenge; `totp` in
+the first login call signs in only with a correct code nobody used yet, and a wrong or
+used code gets a bare 500 (measured 2026-12-05 on 3.1.0 and 3.2.4), so the
+challenge/response endpoint is used; `users/list` returns `totp_secret` in clear text,
+hence `redact()`.
 Every failure is raised as a ToolError whose text tells the agent what happened and what
 to do next.
 """
@@ -44,6 +46,7 @@ SECRET_KEYS = frozenset(
         "challenge_context",
         "pvt_google_auth_secret",
         "password",
+        "new_password",
         "auth_token",
         "subkey",
     }
@@ -119,7 +122,7 @@ MSG_SAML_REQUIRED = (
     "succeed. Use an administrator whose authentication method is not SAML: Access "
     "Server sets the method per user (auth_method in list_users, user_auth_type in "
     'sacli; the built-in "openvpn" administrator uses local), then re-run '
-    '"uvx as-mcp-server setup".'
+    '"uvx --python 3.13 as-mcp-server setup".'
 )
 MSG_EXPIRY_UNREADABLE = (
     "Access Server sent a token expiry that could not be read (%r); the token is "
@@ -142,7 +145,8 @@ MSG_LOCKOUT = (
 MSG_BAD_CREDENTIALS = (
     'Access Server rejected the login for user "{user}" at {url} (403: {reason}). '
     "Either the password is wrong or the user is not an administrator (admin "
-    'privileges are required). Re-run "uvx as-mcp-server setup" with an admin account.'
+    "privileges are required). Re-run "
+    '"uvx --python 3.13 as-mcp-server setup" with an admin account.'
 )
 MSG_NOT_ADMIN = (
     'User "{user}" authenticated but is not an administrator '
@@ -162,6 +166,10 @@ MSG_FORBIDDEN = (
 MSG_NOT_FOUND = (
     "{method} {path} is not available on this Access Server (404). It requires Web API "
     "v0.2, i.e. Access Server 3.1 or newer; call get_server_info to see the version."
+)
+# A 404 that carries a reason is about an object (a user, a session), not a path.
+MSG_OBJECT_NOT_FOUND = (
+    "Access Server did not find what {method} {path} names (404): {reason}"
 )
 MSG_BAD_REQUEST = "Access Server rejected {method} {path} (400): {reason}{detail}"
 MSG_SERVER_ERROR = "Access Server failed to handle {method} {path} ({status}): {reason}"
@@ -198,6 +206,15 @@ class MfaRequiredError(ToolError):
 
     The agent must show the prompt, ask the user for the answer and call `login`.
     """
+
+
+class RequestTimeoutError(ToolError):
+    """The server did not answer in time, so the outcome of the call is unknown."""
+
+
+class NotFoundError(ToolError):
+    """The server answered 404: the endpoint, or what the request named, is not
+    there."""
 
 
 class MfaEnrollmentRequiredError(ToolError):
@@ -452,11 +469,32 @@ class AccessServerClient:
             await self._http.aclose()
             self._http = None
 
-    async def get(self, path: str) -> Any:
-        return await self._request("GET", path, None)
+    async def get(
+        self, path: str, *, timeout: float | None = None, node: str | None = None
+    ) -> Any:
+        """`node` names the cluster node that the connected node forwards to."""
+        return await self._request("GET", path, None, timeout=timeout, node=node)
 
-    async def post(self, path: str, body: dict[str, Any] | None = None) -> Any:
-        return await self._request("POST", path, {} if body is None else body)
+    async def post(
+        self,
+        path: str,
+        body: Any = None,
+        *,
+        timeout: float | None = None,
+        node: str | None = None,
+    ) -> Any:
+        return await self._request(
+            "POST", path, {} if body is None else body, timeout=timeout, node=node
+        )
+
+    async def get_text(self, path: str, *, timeout: float | None = None) -> str:
+        """The body of a 2xx answer as text, whatever its content type."""
+        return await self._request("GET", path, None, timeout=timeout, text=True)
+
+    async def post_text(self, path: str, body: Any = None) -> str:
+        return await self._request(
+            "POST", path, {} if body is None else body, text=True
+        )
 
     async def login(self, totp_code: str | None = None) -> dict[str, Any]:
         """Authenticate now.
@@ -473,15 +511,34 @@ class AccessServerClient:
     # -- internals --
 
     async def _request(
-        self, method: str, path: str, body: dict[str, Any] | None
+        self,
+        method: str,
+        path: str,
+        body: Any,
+        *,
+        timeout: float | None = None,
+        text: bool = False,
+        node: str | None = None,
     ) -> Any:
         await self._ensure_token()
         await self._renew_if_about_to_expire()
-        response = await self._send(method, path, body, token=self._token)
+
+        async def send() -> httpx.Response:
+            return await self._send(
+                method,
+                path,
+                body,
+                token=self._token,
+                timeout=timeout,
+                text=text,
+                node=node,
+            )
+
+        response = await send()
         if response.status_code == 401:
             await self._reauthenticate()
-            response = await self._send(method, path, body, token=self._token)
-        return self._decode(method, path, response)
+            response = await send()
+        return self._decode(method, path, response, text=text)
 
     async def _ensure_token(self) -> None:
         if self._token is None:
@@ -749,23 +806,40 @@ class AccessServerClient:
         return self._http
 
     async def _send(
-        self, method: str, path: str, body: dict[str, Any] | None, *, token: str | None
+        self,
+        method: str,
+        path: str,
+        body: Any,
+        *,
+        token: str | None,
+        timeout: float | None = None,
+        text: bool = False,
+        node: str | None = None,
     ) -> httpx.Response:
+        """`timeout` raises the configured budget for this request, never lowers it."""
         headers = {"X-OpenVPN-As-AuthToken": token} if token else {}
+        if node is not None:
+            headers["X-OpenVPN-AS-Node"] = node
+        if text:
+            headers["Accept"] = "*/*"
+        cfg = self._config
+        budget = cfg.timeout if timeout is None else max(cfg.timeout, timeout)
         started = time.monotonic()
         try:
             response = await self._http_client().request(
-                method, path, json=body, headers=headers
+                method,
+                path,
+                json=body,
+                headers=headers,
+                timeout=httpx.Timeout(budget, connect=min(10.0, cfg.timeout)),
             )
         except httpx.ConnectError as exc:
             if _is_tls_failure(exc):
                 raise ToolError(MSG_TLS.format(url=self._config.url)) from exc
             raise ToolError(MSG_CONNECT.format(url=self._config.url, exc=exc)) from exc
         except httpx.TimeoutException as exc:
-            raise ToolError(
-                MSG_TIMEOUT.format(
-                    timeout=self._config.timeout, method=method, path=path
-                )
+            raise RequestTimeoutError(
+                MSG_TIMEOUT.format(timeout=budget, method=method, path=path)
             ) from exc
         except httpx.HTTPError as exc:
             raise ToolError(MSG_HTTP.format(method=method, path=path, exc=exc)) from exc
@@ -778,17 +852,21 @@ class AccessServerClient:
         )
         return response
 
-    def _decode(self, method: str, path: str, response: httpx.Response) -> Any:
+    def _decode(
+        self, method: str, path: str, response: httpx.Response, *, text: bool = False
+    ) -> Any:
         status = response.status_code
         if 200 <= status < 300:
+            if text:
+                return response.text
             if not response.content:
                 return None
-            data = _json_or_none(response)
-            if data is None:
+            try:
+                return response.json()
+            except ValueError:
                 raise ToolError(
                     MSG_NON_JSON.format(method=method, path=path, status=status)
-                )
-            return data
+                ) from None
         body = _json_or_none(response)
         reason = _reason(body, response.text)
         if status == 401:
@@ -798,7 +876,12 @@ class AccessServerClient:
                 MSG_FORBIDDEN.format(method=method, path=path, reason=reason)
             )
         if status == 404:
-            raise ToolError(MSG_NOT_FOUND.format(method=method, path=path))
+            named = body.get("reason") if isinstance(body, dict) else None
+            if isinstance(named, str) and named:
+                raise NotFoundError(
+                    MSG_OBJECT_NOT_FOUND.format(method=method, path=path, reason=reason)
+                )
+            raise NotFoundError(MSG_NOT_FOUND.format(method=method, path=path))
         if status == 400:
             raise ToolError(
                 MSG_BAD_REQUEST.format(

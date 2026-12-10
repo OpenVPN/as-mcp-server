@@ -19,13 +19,13 @@ test:               ## unit tests (no network)
 
 check: lint fmt-check test   ## everything that must be green before a commit
 
-live-slow:          ## live tests including the ~11 min real token expiry (dev/README.md)
+live-slow:          ## live tests including the slow ones: token expiry, warm restarts (dev/README.md)
 	OPENVPN_AS_LIVE=1 OPENVPN_AS_LIVE_SLOW=1 $(UV) pytest tests/live -v
 
 live:               ## tests against the Docker dev stand (dev/README.md)
 	OPENVPN_AS_LIVE=1 $(UV) pytest tests/live -v
 
-stand-up:           ## start the dev stand (both Access Servers and FreeRADIUS)
+stand-up:           ## start the dev stand (both Access Servers, FreeRADIUS, two probe hosts)
 	docker compose -f dev/compose.yaml --profile compat up -d
 
 stand-down:         ## stop the dev stand

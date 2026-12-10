@@ -1,12 +1,12 @@
 [project]
 name = "as-mcp-server"
-version = "0.1.0"
-description = "Local MCP server that lets AI agents monitor an OpenVPN Access Server through its Web API (read-only)"
+version = "0.3.0"
+description = "Local MCP server that lets AI agents monitor an OpenVPN Access Server through its Web API (read-only by default, write tools can be switched on)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "OpenVPN Inc", email = "as-mcp-maintainers@openvpn.com" }]
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15"
 keywords = ["openvpn", "access-server", "mcp", "model-context-protocol", "vpn"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -17,11 +17,12 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: System :: Networking",
     "Topic :: System :: Systems Administration",
 ]
 dependencies = [
-    "fastmcp>=4.0.3,<5",
+    "fastmcp>=4.1,<5",
     "httpx>=0.28,<1",
     "keyring>=25.6,<26",
     "pydantic>=2.12,<3",
@@ -57,4 +58,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-markers = ["slow: needs OPENVPN_AS_LIVE_SLOW=1, waits on a real token expiry"]
+markers = ["slow: needs OPENVPN_AS_LIVE_SLOW=1, waits minutes (a real token expiry, warm restarts)"]

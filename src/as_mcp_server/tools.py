@@ -18,8 +18,16 @@ from pydantic import Field
 
 from as_mcp_server import __version__
 from as_mcp_server.client import ClientHolder, redact
+from as_mcp_server.cluster import vpn_status
 from as_mcp_server.config import describe
+from as_mcp_server.texts import NOTE_ACCESS_LISTS
 from as_mcp_server.untrusted import check_log_reports, check_vpn_status
+from as_mcp_server.versions import (
+    MINIMUM_VERSION,
+    below_minimum_version,
+    untested_warning,
+    version_status,
+)
 
 READ = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True
@@ -27,7 +35,6 @@ READ = ToolAnnotations(
 AUTH = ToolAnnotations(
     readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
 )
-MINIMUM_VERSION = (3, 1)
 
 SortDirection = Literal["asc", "desc"]
 UserOrderBy = Literal["name", "admin", "autologin", "group", "mfa_status"]
@@ -82,6 +89,8 @@ def register_tools(mcp: FastMCP, holder: ClientHolder) -> None:
     _register_log_tools(mcp, holder)
     _register_directory_tools(mcp, holder)
     _register_access_tools(mcp, holder)
+    _register_profile_tools(mcp, holder)
+    _register_access_list_tools(mcp, holder)
 
 
 def _register_diagnostics(mcp: FastMCP, holder: ClientHolder) -> None:
@@ -124,6 +133,8 @@ def _register_diagnostics(mcp: FastMCP, holder: ClientHolder) -> None:
             "server_warning": None,
             "error": None,
             "mcp_version": __version__,
+            "write_tools": holder.settings.write_tools,
+            "approval": holder.settings.approval,
         }
         try:
             client = holder.get()
@@ -141,6 +152,8 @@ def _register_diagnostics(mcp: FastMCP, holder: ClientHolder) -> None:
                     f"{MINIMUM_VERSION[0]}.{MINIMUM_VERSION[1]}; Web API v0.2 "
                     "endpoints may be missing."
                 )
+            elif holder.settings.write_tools and version_status(version) == "untested":
+                result["server_warning"] = untested_warning(version)
         except ToolError as exc:
             result["error"] = str(exc)
             if holder.created:
@@ -226,7 +239,10 @@ def _register_status_tools(mcp: FastMCP, holder: ClientHolder) -> None:
         name="get_server_info",
         description=(
             "Access Server version, build, web UI version, bundled client version, "
-            "OS distribution, CPU architecture, core count and hostname."
+            "OS distribution, CPU architecture, core count and the hostname of "
+            "the machine (os_hostname). That is not the address VPN clients "
+            "connect to: read the configuration key 'host.name' with "
+            "get_status_overview for it."
         ),
         annotations=READ,
         tags={"read"},
@@ -249,7 +265,7 @@ def _register_status_tools(mcp: FastMCP, holder: ClientHolder) -> None:
         tags={"read"},
     )
     async def get_active_vpn_connections() -> dict[str, Any]:
-        return check_vpn_status(redact(await holder.get().get("/vpn/status")))
+        return check_vpn_status(redact(await vpn_status(holder.get())))
 
     @mcp.tool(
         name="get_license_info",
@@ -406,7 +422,8 @@ def _register_directory_tools(mcp: FastMCP, holder: ClientHolder) -> None:
             "unknown names are silently absent). Returns 'profiles' and 'total'. MFA "
             "secrets are redacted. Profiles carry no lockout state: deny, deny_web, "
             "totp_locked and mfa_status are permanent settings, and whether a user is "
-            "locked out right now cannot be read through this server."
+            "locked out right now cannot be read through this server. Access lists "
+            "are not part of this answer: use list_access_lists."
         ),
         annotations=READ,
         tags={"read"},
@@ -677,9 +694,122 @@ def _register_access_tools(mcp: FastMCP, holder: ClientHolder) -> None:
         return redact(await holder.get().post("/access/rules/list", body))
 
 
-def below_minimum_version(version: str) -> bool:
-    try:
-        major, minor = (int(part) for part in version.split(".")[:2])
-    except ValueError:
-        return False
-    return (major, minor) < MINIMUM_VERSION
+def _register_profile_tools(mcp: FastMCP, holder: ClientHolder) -> None:
+    @mcp.tool(
+        name="list_connection_profiles",
+        description=(
+            "Connection profiles (client certificates) issued on the Access Server, "
+            "sorted by serial: serial, username, profile_type (autologin, userlogin, "
+            "generic, epki-generic), common_name, comment, not_before, not_after, "
+            "last_used (a date, no time of day) and tls_crypt_v2. Only this "
+            "description of each profile; the profile file and its private key are "
+            "never returned. serial is a string of digits, not a number: copy it "
+            "exactly. Filters: username (exact), autologin_only. Returns 'profiles' "
+            "and 'total'."
+        ),
+        annotations=READ,
+        tags={"read"},
+    )
+    async def list_connection_profiles(
+        page_size: PageSize = 50,
+        offset: Offset = 0,
+        username: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Exact, case-sensitive username; only the profiles of this user "
+                    "(the API's username filter, operation equal). Omit for every "
+                    "user."
+                )
+            ),
+        ] = None,
+        autologin_only: Annotated[
+            bool,
+            Field(
+                description=(
+                    "true returns only autologin profiles, which connect without a "
+                    "password (the API's boolean autologin filter)."
+                )
+            ),
+        ] = False,
+        sort: SortParam = "asc",
+    ) -> dict[str, Any]:
+        filters: dict[str, Any] = {}
+        if username:
+            filters["username"] = {"operation": "equal", "value": username}
+        if autologin_only:
+            filters["autologin"] = {"value": True}
+        body: dict[str, Any] = {
+            "page_size": page_size,
+            "offset": offset,
+            "order_by": "serial",
+            "sort_by": sort,
+        }
+        if filters:
+            body["filters"] = filters
+        result = redact(await holder.get().post("/profiles/list", body))
+        profiles = result.get("profiles") if isinstance(result, dict) else None
+        for profile in profiles if isinstance(profiles, list) else []:
+            if isinstance(profile, dict) and profile.get("serial") is not None:
+                profile["serial"] = str(profile["serial"])
+        return result
+
+
+def _register_access_list_tools(mcp: FastMCP, holder: ClientHolder) -> None:
+    @mcp.tool(
+        name="list_access_lists",
+        description=(
+            "IPv4 access lists set on users and groups (not the rulesets of "
+            "list_access_rulesets). Each entry in 'profiles' carries username or "
+            "groupname, type (access_to_ipv4: what the owner may reach; "
+            "access_from_ipv4: who may reach the owner) and access_route: type "
+            "(route, nat, user, group, all, all_vpn_clients, all_s2c_subnets), "
+            "accept (true allows, false denies) and, for route and nat, subnet with "
+            "netip, prefix_length and service (ports as protocol with start_port and "
+            "end_port, ICMP as protocol icmp with type; an empty service list means "
+            "every protocol and port); for user and group the username or groupname "
+            "the entry points at. Omit usernames and group_names for every entry; "
+            "give one or both for only the named users and groups. A user also gets "
+            "the entries of the user's group, so ask for both. 'note' says what this "
+            "list cannot show: the global IP/subnet rules, and IPv6 access lists, "
+            "which the API does not return even when the server has them."
+        ),
+        annotations=READ,
+        tags={"read"},
+    )
+    async def list_access_lists(
+        usernames: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Exact, case-sensitive usernames whose access lists to fetch "
+                    "(the API's users list). Names without an access list are "
+                    "silently absent from the response."
+                )
+            ),
+        ] = None,
+        group_names: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Exact group names whose access lists to fetch (the API's "
+                    "groups list). Names without an access list are silently "
+                    "absent from the response."
+                )
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if usernames:
+            body["users"] = list(usernames)
+        if group_names:
+            body["groups"] = list(group_names)
+        # `users` alone still returns every group entry, and the other way round.
+        if usernames and not group_names:
+            body["filters"] = {"object_type": "user"}
+        elif group_names and not usernames:
+            body["filters"] = {"object_type": "group"}
+        result = redact(await holder.get().post("/userprop/access/list", body))
+        if not isinstance(result, dict):
+            result = {"profiles": result}
+        return {**result, "note": NOTE_ACCESS_LISTS}

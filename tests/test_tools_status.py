@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 import pytest
 from fastmcp import Client
 
@@ -97,3 +98,71 @@ async def test_only_status_overview_takes_a_parameter_and_it_is_optional(
         "config_names"
     }
     assert "required" not in tools["get_status_overview"].input_schema
+
+
+def _cluster_routes(down: str | None = None) -> dict:
+    def status(request: httpx.Request) -> httpx.Response:
+        node = request.headers.get("X-OpenVPN-AS-Node")
+        if node is None or node == down:
+            return httpx.Response(500, json={"detail": "Internal server error"})
+        return httpx.Response(
+            200,
+            json={
+                "vpn_clients": [{"username": f"user-on-{node}", "client_id": 0}],
+                "vpn_daemons": {"openvpn_1": {"node": node}},
+            },
+        )
+
+    return {
+        ("GET", "/api/cluster/nodes/list"): (200, {"nodes": {"n1": {}, "n2": {}}}),
+        ("GET", "/api/vpn/status"): status,
+    }
+
+
+async def test_connections_of_every_cluster_node_are_listed_with_the_node(
+    tmp_path: Path,
+) -> None:
+    mcp, _ = server_for(tmp_path, _cluster_routes())
+    async with Client(mcp) as client:
+        result = (
+            await client.call_tool("get_active_vpn_connections", {})
+        ).structured_content
+    assert result == {
+        "vpn_clients": [
+            {"username": "user-on-n1", "client_id": 0, "node": "n1"},
+            {"username": "user-on-n2", "client_id": 0, "node": "n2"},
+        ],
+        "vpn_daemons": {
+            "n1": {"openvpn_1": {"node": "n1"}},
+            "n2": {"openvpn_1": {"node": "n2"}},
+        },
+    }
+
+
+async def test_a_cluster_node_that_does_not_answer_is_named_in_the_connections(
+    tmp_path: Path,
+) -> None:
+    mcp, _ = server_for(tmp_path, _cluster_routes(down="n2"))
+    async with Client(mcp) as client:
+        result = (
+            await client.call_tool("get_active_vpn_connections", {})
+        ).structured_content
+    assert [c["username"] for c in result["vpn_clients"]] == ["user-on-n1"]
+    assert result["nodes_not_answering"] == ["n2"]
+
+
+async def test_a_single_server_lists_connections_without_a_node_header(
+    tmp_path: Path,
+) -> None:
+    status, body = load_fixture("vpn_status")
+    routes = {
+        ("GET", "/api/cluster/nodes/list"): (200, {"nodes": {}}),
+        ("GET", "/api/vpn/status"): (status, body),
+    }
+    mcp, router = server_for(tmp_path, routes)
+    async with Client(mcp) as client:
+        result = (
+            await client.call_tool("get_active_vpn_connections", {})
+        ).structured_content
+    assert result == redact(body)
+    assert not [r for r in router.requests if "X-OpenVPN-AS-Node" in r.headers]
