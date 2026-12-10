@@ -2,9 +2,7 @@
 # Only the Admin UI / Web API port (943) is published; VPN ports are not needed for API tests.
 services:
   as-latest:
-    # Built locally from the official packages: 3.2.4 has no Docker Hub image yet.
-    build: ./as-latest
-    image: as-mcp-dev/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
     container_name: as-latest
     devices:
       - /dev/net/tun:/dev/net/tun
@@ -92,7 +90,7 @@ services:
       - cluster
 
   as-c1:
-    image: as-mcp-dev/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
     container_name: as-c1
     hostname: as-c1
     devices:
@@ -109,7 +107,7 @@ services:
       - cluster
 
   as-c2:
-    image: as-mcp-dev/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
     container_name: as-c2
     hostname: as-c2
     devices:

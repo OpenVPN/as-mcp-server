@@ -11,9 +11,7 @@
     docker compose -f dev/compose.yaml --profile compat up -d     # start 3.2.4 (:943), 3.1.0 (:944) and FreeRADIUS
     docker compose -f dev/compose.yaml --profile compat down      # stop; add -v to wipe the servers
 
-Access Server 3.2.4 has no image on Docker Hub yet (checked 2026-11-13), so `as-latest` is built
-locally from the official packages by `dev/as-latest/Dockerfile`; the first `up` takes a few
-minutes. Switch `dev/compose.yaml` back to the official image once it is published.
+Both servers run the official images from Docker Hub (`openvpn/openvpn-as`).
 
 Admin user is `openvpn`; the generated password is in the container log:
 `docker logs as-latest 2>&1 | grep 'Auto-generated pass'`. Credentials for the live tests are
