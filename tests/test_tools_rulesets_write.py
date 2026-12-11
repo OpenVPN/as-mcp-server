@@ -85,6 +85,8 @@ class RuleSetServer:
         self.rules: dict[int, list[dict]] = {1: fixture("access_rules")[1]["rules"]}
         self.next_id = 2
         self.next_rule = 3
+        # Access Server 3.3 lists a rule set without an owner as one row with no owner.
+        self.lists_unowned = False
         # A path in here answers with this exception or (status, body) instead.
         self.fail: dict[tuple[str, str], Any] = {}
         status, info = fixture("server_info")
@@ -149,6 +151,13 @@ class RuleSetServer:
             for row in self.owners
             if owner is None or row["owner"] == owner
         ]
+        if self.lists_unowned and owner is None:
+            held = {row["id"] for row in self.owners}
+            rows += [
+                {"owner": None, "owner_type": None, "id": i, "position": None, **found}
+                for i, found in self.sets.items()
+                if i not in held
+            ]
         return httpx.Response(200, json={"rulesets": rows})
 
     def _add(self, request: httpx.Request) -> httpx.Response:
@@ -660,6 +669,23 @@ async def test_a_rule_set_without_an_owner_can_be_deleted(tmp_path: Path) -> Non
         "    also: it has no owner, so Access Server does not list it or its name"
     ) in lines
     assert "    also: it has no rules" in lines
+
+
+async def test_a_listed_rule_set_without_an_owner_shows_its_name_and_no_owner(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    server.lists_unowned = True
+    server.sets[5] = {"name": "Lost", "comment": ""}
+    server.rules[5] = []
+    seen: list[str] = []
+    result = await server.delete([5], seen=seen)
+    assert result["items"][0]["outcome"] == "done"
+    assert result["items"][0]["before"]["owners"] == []
+    lines = seen[0].splitlines()
+    assert lines[1] == "Action: Delete rule set (1 item): Lost (id 5)"
+    assert "    also: it has no owner" in lines
+    assert "None" not in seen[0]
 
 
 async def test_two_rule_sets_are_deleted_one_request_each(tmp_path: Path) -> None:

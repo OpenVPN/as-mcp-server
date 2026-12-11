@@ -659,9 +659,9 @@ class _SaveAccessRuleset:
             )
         rows, _ = await _rule_set(client, wanted)
         state = _state(wanted, rows)
-        if item.ruleset_id is None and not rows:
+        if item.ruleset_id is None and not _owned(rows):
             raise Partial(["created"], _unowned(wanted), {"id": wanted})
-        placed = {row.get("owner"): row.get("position") for row in rows}
+        placed = {row.get("owner"): row.get("position") for row in _owned(rows)}
         if (
             state["name"] != item.name
             or state["comment"] != self._comment
@@ -698,8 +698,10 @@ class _DeleteAccessRulesets:
     def plan(self, item: int, before: dict[str, Any], own: Own) -> Plan:
         if before["owners"]:
             owners = f"owners that lose it: {some(before['owners'])}"
-        else:
+        elif before["name"] is None:
             owners = "it has no owner, so Access Server does not list it or its name"
+        else:
+            owners = "it has no owner"
         count = before["rules"]
         rules = (
             "it has no rules"
@@ -809,7 +811,7 @@ class _AssignAccessRuleset:
     def _kept(self) -> list[str]:
         return sorted(
             _owner_label(row.get("owner"), row.get("owner_type"))
-            for row in self._rows
+            for row in _owned(self._rows)
             if row.get("owner") not in self.taken
         )
 
@@ -822,7 +824,9 @@ class _AssignAccessRuleset:
                 raise ToolError(
                     f"Refused: {owner} does not have rule set {self.ruleset_id}."
                 )
-            keep = [row for row in self._rows if row.get("owner") not in self.taken]
+            keep = [
+                row for row in _owned(self._rows) if row.get("owner") not in self.taken
+            ]
             if not keep:
                 raise ToolError(MSG_LAST_OWNER.format(id=self.ruleset_id))
             effects = [
@@ -1292,16 +1296,22 @@ def _state(ruleset_id: int, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "owners": [
             f"{_owner_label(row.get('owner'), row.get('owner_type'))} at position "
             f"{row.get('position')}"
-            for row in rows
+            for row in _owned(rows)
         ],
     }
 
 
+def _owned(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Access Server 3.3 lists a rule set without an owner as one row with no owner;
+    older versions do not list it at all."""
+    return [row for row in rows if row.get("owner") is not None]
+
+
 def _unowned(ruleset_id: int) -> str:
     return (
-        f"rule set {ruleset_id} has no owner, so Access Server does not list it; "
-        "give it an owner with assign_access_ruleset or delete it with "
-        "delete_access_rulesets"
+        f"rule set {ruleset_id} has no owner (Access Server before 3.3 does not "
+        "list such a rule set); give it an owner with assign_access_ruleset or "
+        "delete it with delete_access_rulesets"
     )
 
 

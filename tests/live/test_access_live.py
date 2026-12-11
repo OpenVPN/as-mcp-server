@@ -281,6 +281,9 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
         listed = STAND_VERSIONS[scratch.live.name] >= "3.3"
         label = f"{name} (id {lost})" if listed else f"rule set {lost}"
         assert seen[0].splitlines()[1] == (f"Action: Delete rule set (1 item): {label}")
+        why = "" if listed else ", so Access Server does not list it or its name"
+        assert f"    also: it has no owner{why}" in seen[0].splitlines()
+        assert gone["items"][0]["before"]["owners"] == []
         made.remove(lost)
         with pytest.raises(ToolError) as error:
             await scratch.call("delete_access_rulesets", {"ids": [lost]})
