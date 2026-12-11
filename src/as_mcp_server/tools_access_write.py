@@ -499,7 +499,7 @@ class _SaveAccessRuleset:
             if owner == DEFAULT_RECORD:
                 raise ToolError(MSG_DEFAULT_AS_OWNER)
             if owner in holders:
-                raise ToolError(f"Refused: {clean(owner)} is in owners twice.")
+                raise ToolError(f"Action blocked: {clean(owner)} is in owners twice.")
             kind = await kind_of(client, owner)
             if kind is None:
                 raise _unknown_owner(owner)
@@ -822,7 +822,7 @@ class _AssignAccessRuleset:
         if self.unassign:
             if has is None:
                 raise ToolError(
-                    f"Refused: {owner} does not have rule set {self.ruleset_id}."
+                    f"Action blocked: {owner} does not have rule set {self.ruleset_id}."
                 )
             keep = [
                 row for row in _owned(self._rows) if row.get("owner") not in self.taken
@@ -840,8 +840,8 @@ class _AssignAccessRuleset:
             )
         if has is not None and self.position in (None, has):
             raise ToolError(
-                f"Refused: {owner} already has rule set {self.ruleset_id} at position "
-                f"{has}. Give another position to move it there."
+                f"Action blocked: {owner} already has rule set {self.ruleset_id} at "
+                f"position {has}. Give another position to move it there."
             )
         if self.position is None:
             used = [r["position"] for r in others if isinstance(r.get("position"), int)]
@@ -969,10 +969,10 @@ class _ModifyAccessRules:
         named = [update.id for update in item.update] + list(item.delete)
         for rule_id in named:
             if named.count(rule_id) > 1:
-                raise ToolError(f"Refused: rule {rule_id} is named twice.")
+                raise ToolError(f"Action blocked: Rule {rule_id} is named twice.")
             if rule_id not in by_id:
                 raise ToolError(
-                    f"Refused: rule set {item.ruleset_id} has no rule with id "
+                    f"Action blocked: Rule set {item.ruleset_id} has no rule with id "
                     f"{rule_id}."
                 )
         lines = [f"deletes {_rule_label(by_id[gone])}" for gone in item.delete]
@@ -982,8 +982,9 @@ class _ModifyAccessRules:
             old = by_id[update.id]
             if old.get("type") != RULE_TYPE:
                 raise ToolError(
-                    f"Refused: rule {update.id} is of type {clean(old.get('type'))}, "
-                    "which as-mcp-server does not change; it can only delete it."
+                    f"Action blocked: Rule {update.id} is of type "
+                    f"{clean(old.get('type'))}, which as-mcp-server does not change; "
+                    "it can only delete it."
                 )
             given = {
                 "match_data": update.domain,
@@ -995,7 +996,7 @@ class _ModifyAccessRules:
             new = {**old, **{k: v for k, v in given.items() if v is not None}}
             if new.get("match_data") == EVERY_NAME:
                 if update.match_type not in (None, "domain_or_subdomain"):
-                    raise ToolError(f"Refused: {MSG_EVERY_NAME_TYPE}.")
+                    raise ToolError(f"Action blocked: {MSG_EVERY_NAME_TYPE}.")
                 new["match_type"] = "domain_or_subdomain"
             diffs = [
                 f"{word} {_value(old.get(key))} -> {_value(new.get(key))}"
@@ -1003,7 +1004,9 @@ class _ModifyAccessRules:
                 if new.get(key) != old.get(key)
             ]
             if not diffs:
-                raise ToolError(f"Refused: rule {update.id} already has these values.")
+                raise ToolError(
+                    f"Action blocked: Rule {update.id} already has these values."
+                )
             lines.append(f"changes rule {update.id}: " + ", ".join(diffs))
             wanted = [new if rule.get("id") == update.id else rule for rule in wanted]
             changed.append(new)
@@ -1099,7 +1102,7 @@ def _check_place(rule: dict[str, Any], rules: list[dict[str, Any]]) -> None:
             continue
         if other.get("position") == rule["position"]:
             raise ToolError(
-                f"Refused: {_rule_label(other)} has position {rule['position']} "
+                f"Action blocked: {_rule_label(other)} has position {rule['position']} "
                 "too, and which of two rules at one position applies first is not "
                 "known. Give another position."
             )
@@ -1108,8 +1111,8 @@ def _check_place(rule: dict[str, Any], rules: list[dict[str, Any]]) -> None:
             other.get("match_data"),
         ) == (rule["match_type"], rule["match_data"]):
             raise ToolError(
-                f"Refused: {_rule_label(other)} matches the same names. Change it "
-                "with update instead."
+                f"Action blocked: {_rule_label(other)} matches the same names. Change "
+                "it with update instead."
             )
 
 

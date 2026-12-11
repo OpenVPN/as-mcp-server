@@ -484,8 +484,8 @@ class _Disconnect:
 def _check_reason(reason: str) -> None:
     if not reason.strip() or len(reason) > MAX_REASON or not reason.isprintable():
         raise ToolError(
-            f"Refused: the reason is 1 to {MAX_REASON} printable characters on one "
-            "line."
+            f"Action blocked: The reason is 1 to {MAX_REASON} printable characters on "
+            "one line."
         )
 
 

@@ -662,7 +662,7 @@ async def test_domain_rules_open_a_name_and_refuse_it(scratch) -> None:  # noqa:
                 "modify_access_rules", {"ruleset_id": ruleset, "delete": [999999]}
             )
         assert str(error.value) == (
-            f"Refused: rule set {ruleset} has no rule with id 999999."
+            f"Action blocked: Rule set {ruleset} has no rule with id 999999."
         )
         cleared = await scratch.call(
             "modify_access_rules",

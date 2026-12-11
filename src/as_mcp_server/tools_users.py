@@ -155,12 +155,12 @@ NOTE_NEW_GROUP = (
     "with warm_restart, and do not move users into the group before that."
 )
 MSG_NOTHING_TO_CHANGE = (
-    "Refused: nothing to change. Give at least one field, a group, or "
+    "Action blocked: Nothing to change. Give at least one field, a group, or "
     "reset_to_inherited."
 )
 MSG_PASSWORD_NEEDS_LOCAL = (
-    "Refused: a password can be set only for a user with the local authentication "
-    "method, and {name} would use {method}. Nothing was changed."
+    "Action blocked: A password can be set only for a user with the local "
+    "authentication method, and {name} would use {method}. Nothing was changed."
 )
 
 
@@ -277,15 +277,17 @@ async def set_password(
 def _check_new_name(name: str, kind: str) -> None:
     if name == DEFAULT_RECORD:
         raise ToolError(
-            f"Refused: {DEFAULT_RECORD} is the server's default record, not a {kind}; "
-            "as-mcp-server does not change it."
+            f"Action blocked: {DEFAULT_RECORD} is the server's default record, not a "
+            f"{kind}; as-mcp-server does not change it."
         )
     if not 1 <= len(name) <= MAX_NAME:
-        raise ToolError(f"Refused: a {kind} name has 1 to {MAX_NAME} characters.")
+        raise ToolError(
+            f"Action blocked: A {kind} name has 1 to {MAX_NAME} characters."
+        )
     if clean(name, MAX_NAME + 1) != name or not name.isprintable():
         raise ToolError(
-            f"Refused: the {kind} name {clean(name) or '(empty)'} starts or ends "
-            "with a space, or holds a line break, a double space or an invisible "
+            f"Action blocked: The {kind} name {clean(name) or '(empty)'} starts or "
+            "ends with a space, or holds a line break, a double space or an invisible "
             "character."
         )
 
@@ -294,7 +296,7 @@ async def _refuse_taken(client: AccessServerClient, name: str, kind: str) -> Non
     taken = await kind_of(client, name)
     if taken is not None:
         raise ToolError(
-            f"Refused: {clean(name)} is the name of an existing {taken}; a new "
+            f"Action blocked: {clean(name)} is the name of an existing {taken}; a new "
             f"{kind} needs a name of its own. Nothing was changed."
         )
 
@@ -1059,7 +1061,7 @@ class _CreateGroup:
             # a group that is not there; creating it would change them at once.
             names = _some_names(sorted(str(user["name"]) for user in waiting))
             raise ToolError(
-                f"Refused: {len(waiting)} user(s) already have {clean(item)} as "
+                f"Action blocked: {len(waiting)} user(s) already have {clean(item)} as "
                 f"their group although no such group exists ({names}); creating "
                 "it would change these users at once. Nothing was changed."
             )
@@ -1483,7 +1485,7 @@ def _changes(reset: Sequence[str] | None, **values: Any) -> tuple[dict, tuple]:
     cleared = tuple(dict.fromkeys(reset or ()))
     both = [name for name in cleared if name in changes]
     if both:
-        raise ToolError(f"Refused: {both[0]} is both set and reset.")
+        raise ToolError(f"Action blocked: {both[0]} is both set and reset.")
     return changes, cleared
 
 
@@ -1613,7 +1615,7 @@ def register_user_tools(mcp: FastMCP, deps: WriteDeps) -> None:
         if deny is True:
             raise ToolError(MSG_USE_BLOCK)
         if remove_from_all_groups is False:
-            raise ToolError("Refused: remove_from_all_groups takes only true.")
+            raise ToolError("Action blocked: remove_from_all_groups takes only true.")
         if remove_from_all_groups and group is not None:
             raise ToolError(MSG_GROUP_AND_REMOVE)
         changes, reset = _changes(

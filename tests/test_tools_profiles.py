@@ -325,7 +325,7 @@ async def test_autologin_for_a_user_without_the_autologin_right_is_refused_befor
     with pytest.raises(ToolError) as refused:
         await server.call(tool, {"usernames": ["bob"], "profile_type": "autologin"})
     assert str(refused.value) == (
-        "Refused: autologin is off for user bob, and Access Server gives no "
+        "Action blocked: Autologin is off for user bob, and Access Server gives no "
         "autologin profile to such a user. Nothing was changed."
     )
     assert server.sent(CREATE) == [] and server.sent(TOKEN_URL) == []
@@ -609,8 +609,9 @@ async def test_a_link_above_the_hard_limit_is_refused(
         )
     article = "an" if kind == "autologin" else "a"
     assert str(refused.value) == (
-        f"Refused: {article} {kind} link may be valid for at most {hours * 3600} "
-        f"seconds ({hours} hours) and 5 uses; this call asked for {lifetime} "
+        f"Action blocked: {article} {kind} link may be valid for at most "
+        f"{hours * 3600} seconds ({hours} hours) and 5 uses; this call asked for "
+        f"{lifetime} "
         f"seconds and {usages} use(s). Nothing was created."
     )
     assert server.sent(TOKEN_URL) == []

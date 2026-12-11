@@ -23,12 +23,12 @@ MSG_WRITE_BUSY = (
     "again."
 )
 MSG_LATE_ANSWER = (
-    "Refused: the answer to the approval question of {tool} came more than 10 minutes "
-    "after the question, or does not belong to it. Nothing was changed. Call {tool} "
-    "again to be asked anew."
+    "Action blocked: The answer to the approval question of {tool} came more than 10 "
+    "minutes after the question, or does not belong to it. Nothing was changed. Call "
+    "{tool} again to be asked anew."
 )
 MSG_LOCKOUT = (
-    "Refused: this change would lock as-mcp-server out of its own admin account "
+    "Action blocked: This change would lock as-mcp-server out of its own admin account "
     "({name}). Make it in the Admin UI if it is really intended."
 )
 MSG_AUTO_LIMIT = (
@@ -36,9 +36,9 @@ MSG_AUTO_LIMIT = (
     "the approval prompt, or in the Admin UI."
 )
 MSG_RESTART_NEEDS_PROMPT = (
-    "Refused: a warm restart always needs the administrator's approval, and your AI "
-    "app cannot show an approval prompt. Nothing was restarted. Use an app that "
-    "supports MCP elicitation."
+    "Action blocked: A warm restart always needs the administrator's approval, and "
+    "your AI app cannot show an approval prompt. Nothing was restarted. Use an app "
+    "that supports MCP elicitation."
 )
 NOTE_RESTARTED = (
     "Access Server was restarted (warm). Connected VPN clients may have been "
@@ -56,7 +56,7 @@ NOTE_NODE_NOT_RESTARTED = (
     "is back."
 )
 MSG_NO_NODE_ANSWERS = (
-    "Refused: no node of this cluster answered, so nothing was restarted. Check "
+    "Action blocked: No node of this cluster answered, so nothing was restarted. Check "
     "get_server_status and try again."
 )
 WARN_FRESH_GROUP = (
@@ -89,7 +89,8 @@ WARN_OWN_MFA = (
 )
 MSG_UNTESTED = "Access Server {server} is not on the tested list of as-mcp-server {mcp}"
 MSG_USE_BLOCK = (
-    "Refused: use block_user to block a user; it also disconnects the user's sessions."
+    "Action blocked: Use block_user to block a user; it also disconnects the user's "
+    "sessions."
 )
 MSG_NOT_DISCONNECTED = (
     "{name} is blocked but is not disconnected by this change; use "
@@ -207,11 +208,11 @@ MSG_GROUP_AND_REMOVE = (
 )
 MSG_IN_NO_GROUP = "Action blocked: `{name}` is not assigned to any group."
 MSG_NODE_NEEDED = (
-    "Refused: this Access Server is a cluster, so a session needs its node. Copy "
-    "daemon_id, client_id and node from get_active_vpn_connections."
+    "Action blocked: This Access Server is a cluster, so a session needs its node. "
+    "Copy daemon_id, client_id and node from get_active_vpn_connections."
 )
 MSG_NO_SUCH_NODE = (
-    "Refused: {node} is not a node of this cluster. Copy the node from "
+    "Action blocked: {node} is not a node of this cluster. Copy the node from "
     "get_active_vpn_connections; a server that is in no cluster has no nodes."
 )
 MSG_NODE_DOWN = (

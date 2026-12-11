@@ -621,7 +621,9 @@ async def test_a_new_user_name_of_a_wrong_length_is_refused_in_our_own_words(
     tmp_path: Path, name: str
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="Refused: a user name has 1 to 128 char"):
+    with pytest.raises(
+        ToolError, match="Action blocked: A user name has 1 to 128 char"
+    ):
         await server.call("create_user", {"users": [{"username": name}]})
     assert server.written() == []
 
@@ -631,7 +633,9 @@ async def test_a_new_group_name_of_a_wrong_length_is_refused_in_our_own_words(
     tmp_path: Path, name: str
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="Refused: a group name has 1 to 128 char"):
+    with pytest.raises(
+        ToolError, match="Action blocked: A group name has 1 to 128 char"
+    ):
         await server.call("create_group", {"name": name})
     assert server.written() == []
 
@@ -2123,8 +2127,8 @@ async def test_a_group_that_users_already_point_at_is_not_created(
     with pytest.raises(ToolError) as error:
         await server.call("create_group", {"name": "ops", "deny": True})
     assert str(error.value) == (
-        "Refused: 2 user(s) already have ops as their group although no such group "
-        "exists (bob, openvpn); creating it would change these users at once. "
+        "Action blocked: 2 user(s) already have ops as their group although no such "
+        "group exists (bob, openvpn); creating it would change these users at once. "
         "Nothing was changed."
     )
     assert server.written() == []
@@ -2620,7 +2624,7 @@ async def test_remove_from_all_groups_false_is_refused(tmp_path: Path) -> None:
         await server.call(
             "update_user", {"usernames": ["alice"], "remove_from_all_groups": False}
         )
-    assert str(error.value) == "Refused: remove_from_all_groups takes only true."
+    assert str(error.value) == "Action blocked: remove_from_all_groups takes only true."
     assert server.written() == []
 
 

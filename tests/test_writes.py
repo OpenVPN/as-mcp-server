@@ -129,7 +129,7 @@ class FakeOp:
         if item.get("broken"):
             raise CannotCompute("the record has no readable deny")
         if item.get("invalid"):
-            raise ToolError(f"Refused: {item['name']} cannot take that value.")
+            raise ToolError(f"Action blocked: {item['name']} cannot take that value.")
         effects: tuple[Effect, ...] = ()
         if "user_after" in item:
             start = SAFE if item["name"].casefold() == own.name.casefold() else PLAIN
@@ -605,7 +605,7 @@ async def test_more_than_100_items_and_duplicates_are_refused(tmp_path: Path) ->
         await stand.call(many)
     with pytest.raises(ToolError, match="b is in the list twice"):
         await stand.call([*to(2, "a"), *to(2, "B"), *to(2, "b")])
-    with pytest.raises(ToolError, match="the list is empty"):
+    with pytest.raises(ToolError, match="The list is empty"):
         await stand.call([])
     assert stand.op.events == []  # refused before any read
     assert stand.router.requests == []  # and before any request
@@ -629,7 +629,7 @@ async def test_an_unsupported_server_version_refuses_writes(
     tmp_path: Path, version: str
 ) -> None:
     stand = Stand(tmp_path, version=version)
-    with pytest.raises(ToolError, match=r"writes need Access Server 3\.1 or newer"):
+    with pytest.raises(ToolError, match=r"Writes need Access Server 3\.1 or newer"):
         await stand.call(to(2, "a"))
     assert stand.op.events == []
     assert [line["outcome"] for line in stand.audit()] == ["failed"]
@@ -846,7 +846,7 @@ async def test_a_signed_in_account_without_a_user_record_refuses_every_write(
     stand = Stand(tmp_path, mode=mode, users=[record("somebody-else")])
     with pytest.raises(ToolError) as refused:
         await stand.call(to(2, "a"))
-    assert "the state of the signed-in account (openvpn) cannot be read" in str(
+    assert "The state of the signed-in account (openvpn) cannot be read" in str(
         refused.value
     )
     assert stand.op.events == []
@@ -1080,16 +1080,16 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "Changed on the server since the preview; nothing was written."
     )
     assert texts.MSG_LOCKOUT == (
-        "Refused: this change would lock as-mcp-server out of its own admin account "
-        "({name}). Make it in the Admin UI if it is really intended."
+        "Action blocked: This change would lock as-mcp-server out of its own admin "
+        "account ({name}). Make it in the Admin UI if it is really intended."
     )
     assert texts.MSG_AUTO_LIMIT == (
         "Refused in automatic approval mode: {reason}. Repeat it in an app that "
         "shows the approval prompt, or in the Admin UI."
     )
     assert texts.MSG_USE_BLOCK == (
-        "Refused: use block_user to block a user; it also disconnects the user's "
-        "sessions."
+        "Action blocked: Use block_user to block a user; it also disconnects the "
+        "user's sessions."
     )
     assert texts.MSG_NOT_DISCONNECTED == (
         "{name} is blocked but is not disconnected by this change; use "

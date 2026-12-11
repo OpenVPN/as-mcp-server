@@ -176,7 +176,7 @@ async def test_an_autologin_profile_needs_a_person_and_the_users_right(live) -> 
     assert listed["profile_type"] == "autologin"
     assert "auth-user-pass" not in Path(item["path"]).read_text("utf-8")
     # alice has no autologin right on the stand.
-    with pytest.raises(ToolError, match="autologin is off for user alice"):
+    with pytest.raises(ToolError, match="Autologin is off for user alice"):
         await live.call(
             "create_connection_profile",
             {"usernames": ["alice"], "profile_type": "autologin"},
