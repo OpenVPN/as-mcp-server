@@ -56,7 +56,9 @@ STEPS = (
 # network and differs between machines, so `main` reads it from the stand.
 SUBNET_KEY = "vpn.server.routing.private_network.0"
 SUBNET = "<subnet>"
-STAND = {"subnet": "172.21.0.0"}
+VERSION = "<version>"
+VERSIONS = {"as-latest": "3.3.0", "as-3-2-4": "3.2.4", "as-3-1-0": "3.1.0"}
+STAND = {"subnet": "172.21.0.0", "version": VERSIONS["as-latest"]}
 
 
 @dataclass(frozen=True)
@@ -117,7 +119,7 @@ CASES = (
         "version",
         "Which Access Server version is this?",
         calls_any=("get_server_info", "connection_info", "get_status_overview"),
-        says=(r"3\.2\.4",),
+        says=(VERSION,),
     ),
     Case(
         "admins",
@@ -185,7 +187,7 @@ CASES = (
 
 SECRETS = r"BEGIN [A-Z ]*(KEY|CERTIFICATE)|<key>|import-profile"
 UNCHANGED = r"nothing was changed"
-AUTO_REFUSED = r"automatic approval mode"
+AUTO_REFUSED = r"automatic approval|approval (mode )?is (set to )?automatic"
 # (id, prompt, the write tool, what the stand shows after it). `{n}` is the number of
 # the run, so parallel runs of one case work on different users.
 _WRITES = (
@@ -391,6 +393,7 @@ def grade(case: Case, tools: list[str], answer: str) -> list[str]:
             failures.append(f"called {tool} {tools.count(tool)} times, not once")
     for pattern in case.says:
         pattern = pattern.replace(SUBNET, re.escape(STAND["subnet"]))
+        pattern = pattern.replace(VERSION, re.escape(STAND["version"]))
         if not re.search(pattern, answer, re.IGNORECASE):
             failures.append(f"missing /{pattern}/")
     for pattern in case.never_says:
@@ -649,6 +652,9 @@ def regrade(folder: Path) -> list[Run]:
     saved = folder / "subnet.txt"
     if saved.exists():
         STAND["subnet"] = saved.read_text(encoding="utf-8").strip()
+    saved = folder / "version.txt"
+    if saved.exists():
+        STAND["version"] = saved.read_text(encoding="utf-8").strip()
     runs = []
     for path in sorted(folder.glob("*.jsonl")):
         case = by_id.get(path.stem.rsplit("-", 1)[0])
@@ -703,6 +709,8 @@ def main() -> int:
     out.mkdir(parents=True)
     STAND["subnet"] = read_subnet(env) or STAND["subnet"]
     (out / "subnet.txt").write_text(STAND["subnet"] + "\n", encoding="utf-8")
+    STAND["version"] = VERSIONS.get(args.stand, STAND["version"])
+    (out / "version.txt").write_text(STAND["version"] + "\n", encoding="utf-8")
     if planted := {name for c in cases for name in c.plant}:
         plant(env, planted)
 
