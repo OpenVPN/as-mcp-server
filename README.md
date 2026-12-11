@@ -16,7 +16,7 @@ Copyright (c) 2026 OpenVPN Inc. Licensed under the MIT License, see `LICENSE`.
 
 ## Requirements
 
-- OpenVPN Access Server **3.1 or newer** (Web API v0.2). Tested on 3.1.0 and 3.2.4.
+- OpenVPN Access Server **3.1 or newer** (Web API v0.2). Tested on 3.1.0, 3.2.4 and 3.3.0.
 - An **admin** account on that server. Use a dedicated one for the agent.
 - [uv](https://docs.astral.sh/uv/) on your machine. It downloads Python if needed; nothing
   else has to be installed.
@@ -44,8 +44,10 @@ them yourself.
    secret in this configuration.
 4. Ask the agent something: "Is my VPN healthy?" It will call `get_status_overview`.
 
-Pin a version if you want upgrades to be explicit: `uvx --python 3.13 as-mcp-server@0.3.0`. `uvx` keeps
-using the version it first cached until you pass `@latest` or run `uv cache clean`.
+A new release arrives by itself the next time your app starts the server (uv may reuse a cached
+answer about the newest version for a few minutes). The first tool result after an upgrade carries a
+one-time notice from as-mcp-server that says what is new. Pin a version if you want upgrades to be
+explicit: `uvx --python 3.13 as-mcp-server@0.3.1`.
 
 Every command names the Python version (`--python 3.13`); uv downloads that Python itself if
 it is missing. Without the flag uv picks the newest Python it can find, and a release keeps
@@ -234,6 +236,8 @@ How to switch it on, for Claude Code:
 
 (or add `"OPENVPN_AS_WRITE_TOOLS": "true"` to the `env` block of your agent's MCP configuration).
 `uvx --python 3.13 as-mcp-server check` and the `connection_info` tool show whether write mode is on.
+With write mode off, the instructions the server gives the agent say that changes need
+`OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration and a restart of the app, so the agent can tell you.
 
 **Approval.** Before anything is written, the server shows you what will change (the server,
 the action, every target with `field: before -> after`, and the side effects) and asks for a
@@ -378,8 +382,9 @@ A profile file is named `<date>-<time>-profile-userlocked-<user>.ovpn` or
 `<date>-<time>-profile-autologin-<user>.ovpn`, and a download link file carries the same
 two words, so the name tells the kind of profile.
 The support report is saved as Access Server returns it, with one change: a private key that
-Access Server leaves in it (seen up to 3.2.4 for the two `acme.internal` keys of a server
-with a Let's Encrypt certificate) is replaced with `[redacted by as-mcp-server]`.
+Access Server leaves in it (the two `acme.internal` keys of a server with a Let's Encrypt
+certificate; Access Server 3.3 redacts them itself, older versions do not) is replaced with
+`[redacted by as-mcp-server]`.
 A `~` at the start of `OPENVPN_AS_OUTPUT_DIR` is your home folder. Give a full path: a relative
 one is taken from the working directory of the server process, which your AI app chooses. A
 folder that exists already keeps its permissions; only the files are made private.
@@ -425,8 +430,9 @@ answers the real address and opens nothing; `deny` refuses the name on 3.2 and a
 real address on 3.1, but never blocks the address itself: an access list that allows it still
 lets the traffic through. To block an address, change the access list. Of two rule sets of
 one owner, and of two rules in one rule set, the lower position applies first. Access Server
-does not list a rule set without an owner, so taking a rule set away from its last owner is
-refused; delete it instead. All of this was measured on 3.1.0 and 3.2.4.
+up to 3.2 does not list a rule set without an owner, and 3.3 lists it. Either way a new rule set
+needs an owner, and taking a rule set away from its last owner is refused; delete it instead.
+All of this was measured on 3.1.0 and 3.2.4; 3.3.0 differs only in listing a rule set without an owner.
 
 The Admin UI of 3.1.0 and 3.2.4 does not show deny entries of access lists, nor domain rules of
 type `subdomain` or with the action `deny` or `bypass` (checked in its code). It does not delete
@@ -474,7 +480,7 @@ Known limits of this release:
 | `OPENVPN_AS_INSECURE` | `false` | `true` disables TLS verification. Loud: a warning is logged and `connection_info` reports it. Test servers only. |
 | `OPENVPN_AS_TIMEOUT` | `30` | request timeout in seconds |
 | `OPENVPN_AS_LOG_LEVEL` | `WARNING` | `DEBUG`, `INFO`, `WARNING`, `ERROR`; logs go to stderr and never contain secrets |
-| `OPENVPN_AS_CONFIG_DIR` | `~/.config/as-mcp-server` | where `profiles.toml` and `audit.jsonl` live |
+| `OPENVPN_AS_CONFIG_DIR` | `~/.config/as-mcp-server` | where `profiles.toml`, `audit.jsonl` and `state.json` live |
 | `OPENVPN_AS_WRITE_TOOLS` | `false` | `true` registers the tools that change the server ([Write mode](#write-mode)) |
 | `OPENVPN_AS_APPROVAL` | `prompt` | `prompt`: ask before every change. `auto`: do not ask (with the limits listed under Write mode) |
 | `OPENVPN_AS_OUTPUT_DIR` | `<config dir>/output` | folder for profiles, download links, generated passwords and support reports |
@@ -483,6 +489,12 @@ Reserved for later releases, not implemented yet: `OPENVPN_AS_PROFILE`, `OPENVPN
 `OPENVPN_AS_EXTRA_HEADERS`.
 
 Remove stored credentials with `uvx --python 3.13 as-mcp-server setup --clear`.
+
+`state.json` in the configuration directory holds the last version of as-mcp-server that was
+announced on this machine. Only you can read it, and nothing in it leaves the machine. After an
+install, upgrade or downgrade, the first successful tool result carries a one-time notice from
+as-mcp-server with what is new and a link to the changelog. If you delete the file, the notice
+appears once more.
 
 ## Logs and debugging
 
@@ -602,9 +614,13 @@ On a server that is in no cluster nothing changes.
 
 | Access Server | Result |
 | --- | --- |
+| 3.3.0 | all tools verified, read and write |
 | 3.2.4 | all tools verified, read and write |
 | 3.1.0 | all tools verified, read and write |
 | 3.0.x | not supported (Web API v0.1) |
+
+Access Server 3.3 adds policy sets (location, time and device conditions for a connection).
+as-mcp-server 0.3.1 has no tools for them; manage them in the Admin UI.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a
 matching `as-mcp-server` release. Please open an issue with the server version if a tool
@@ -620,7 +636,7 @@ resets, access lists and domain rules. Later releases may add server settings. T
 
     make install      # uv sync
     make check        # ruff + pytest (no network)
-    make stand-up     # two real Access Servers and FreeRADIUS in Docker, see dev/README.md
+    make stand-up     # three real Access Servers and FreeRADIUS in Docker, see dev/README.md
     make live         # tests against them
     make release-build  # the package as published: dependency versions pinned to uv.lock
 
