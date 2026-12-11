@@ -79,8 +79,9 @@ MSG_NO_DEFAULT_VIA = (
 )
 MSG_DEFAULT_OWNER = (
     f"Action blocked: `{DEFAULT_RECORD}` is neither a user nor a group, so OpenVPN "
-    "Access Server does not return an access list for it. Global IP and subnet "
-    "rules are configured as server settings rather than access lists. To view "
+    "Access Server does not return an access control rule for it. Global access "
+    "control rules are configured as server settings rather than user/group "
+    "settings. To view "
     "these rules, read `vpn.server.routing.private_network.0`, `.1`, and "
     "subsequent keys along with `vpn.server.routing.routed_subnets.0`, `.1`, and "
     f"subsequent keys, and `{PRIVATE_ACCESS}` using `get_status_overview`."
@@ -155,8 +156,8 @@ MSG_NO_RULE_CHANGE = (
     "add, update, or delete."
 )
 MSG_BYPASS = (
-    "`bypass` resolves the name to its real IP address and does not send its "
-    "traffic through the VPN (verified with full-tunnel clients)."
+    "`bypass` resolves the name to its real IP address and routes no traffic for "
+    "it through the VPN (applicable when using a full tunnel)."
 )
 _LABEL = re.compile(r"[a-z0-9-]{1,63}")
 IcmpType = Literal[ICMP_TYPES]  # type: ignore[valid-type]

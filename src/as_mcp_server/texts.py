@@ -32,8 +32,8 @@ MSG_LOCKOUT = (
     "({name}). Make it in the Admin UI if it is really intended."
 )
 MSG_AUTO_LIMIT = (
-    "Refused in automatic approval mode: {reason}. Repeat it in an app that shows "
-    "the approval prompt, or in the Admin UI."
+    "Action blocked in automatic approval mode: {reason}. Repeat it in an app that "
+    "shows the approval prompt, or in the Admin UI."
 )
 MSG_RESTART_NEEDS_PROMPT = (
     "Action blocked: A warm restart always needs the administrator's approval, and "
@@ -64,15 +64,16 @@ WARN_FRESH_GROUP = (
     "until a warm restart (warm_restart)"
 )
 MSG_AUTO_FRESH_GROUP = (
-    "Refused in automatic approval mode: group {group} was created after the last "
-    "restart, and {name} could not connect. Run warm_restart first, then repeat."
+    "Action blocked in automatic approval mode: group {group} was created after the "
+    "last restart, and {name} could not connect. Run warm_restart first, then repeat."
 )
 # Measured on 3.2.4 and 3.1.0: removed, moved or added, such a user gets an address
 # from the pool it had until a warm restart; an access list of the group alone does not.
 WARN_ACCESS_LIST_POOL = (
-    "Note: Because `{name}` has a dedicated access list, OpenVPN Access Server will "
-    "continue assigning them a VPN IP address from their current address pool until "
-    "you perform a warm restart. To apply this change, run `warm_restart`."
+    "Note: Because `{name}` has a dedicated access control rule, OpenVPN Access "
+    "Server will continue assigning them a VPN IP address from their current "
+    "address pool until you perform a warm restart. To apply this change, run "
+    "`warm_restart`."
 )
 WARN_RECONNECT = (
     "{name} is connected and keeps the old access until the session ends; "
@@ -145,9 +146,9 @@ MSG_UNTESTED_REFUSED = (
     "settings in the OpenVPN Access Server Admin UI."
 )
 NOTE_ACCESS_LIST_RESTART = (
-    "Changes saved. OpenVPN Access Server applies an updated access list only "
+    "Changes saved. OpenVPN Access Server applies an updated access control rule only "
     "after you perform a warm restart, which may briefly reconnect some users. "
-    "Until then, the previous access list remains active. Confirm with the VPN "
+    "Until then, the previous access control rule remains active. Confirm with the VPN "
     "administrator before running `warm_restart`."
 )
 NOTE_DOMAIN_RULES = (
@@ -173,21 +174,21 @@ NOTE_NOT_IN_ADMIN_UI = (
     "it using the `sacli` command-line tool."
 )
 MSG_DUPLICATE_ENTRY = (
-    "Action blocked: The access list for `{owner}` already includes `{entry}`."
+    "Action blocked: The access control rule for `{owner}` already includes `{entry}`."
 )
 MSG_CONFLICT_ENTRY = (
-    "Action blocked: the access list of {owner} already has {entry} with the "
+    "Action blocked: The access control rule of {owner} already has {entry} with the "
     "opposite action. Remove it in the same call if the new entry should "
     "replace it."
 )
 MSG_NOT_WRITABLE = (
-    "Action blocked: The access list for `{owner}` contains `{entry}`, which "
+    "Action blocked: The access control rule for `{owner}` contains `{entry}`, which "
     "the Web API cannot rewrite, and applying this change requires rewriting "
     "that entry. To apply this change, update the settings in the OpenVPN "
     "Access Server Admin UI."
 )
 MSG_NO_SUCH_ENTRY = (
-    "Action blocked: The access list for `{owner}` does not include `{entry}`."
+    "Action blocked: The access control rule for `{owner}` does not include `{entry}`."
 )
 WARN_HIDDEN = (
     "`{entry}` has no effect because `{earlier}` is evaluated first and matches "

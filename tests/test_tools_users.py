@@ -2336,8 +2336,9 @@ async def test_a_move_into_a_group_that_waits_for_a_restart_is_refused_in_auto_m
     await server.call("create_group", {"name": "ops"})
     message = MSG_AUTO_FRESH_GROUP.format(group="ops", name="alice")
     assert message == (
-        "Refused in automatic approval mode: group ops was created after the last "
-        "restart, and alice could not connect. Run warm_restart first, then repeat."
+        "Action blocked in automatic approval mode: group ops was created after the "
+        "last restart, and alice could not connect. Run warm_restart first, then "
+        "repeat."
     )
     with pytest.raises(ToolError) as refused:
         await server.call(

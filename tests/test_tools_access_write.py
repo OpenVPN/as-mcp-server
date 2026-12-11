@@ -289,7 +289,7 @@ async def test_a_deny_entry_says_that_the_admin_ui_does_not_show_it(
     tmp_path: Path,
 ) -> None:
     """The Admin UI of 3.1.0 and 3.2.4 lists only entries with accept=true
-    (checked in the UI code); Iulian, 1 Dec 2026: keep deny, say so."""
+    (checked in the UI code); product decision of 1 Dec 2026: keep deny, say so."""
     server = FakeServer(tmp_path, lists=[WIDE])
     seen: list[str] = []
     result = await server.call({"owner": "alice", "add": [DENY_HOST]}, seen=seen)

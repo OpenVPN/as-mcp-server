@@ -1064,7 +1064,7 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "OPENVPN_AS_APPROVAL=auto in the MCP server settings to make changes without "
         "being asked."
     )
-    # Wording of Iulian, 1 Dec 2026; "because {reason}" keeps the reason of each case.
+    # Reviewed wording of 1 Dec 2026; "because {reason}" keeps the reason of each case.
     assert texts.MSG_NO_ELICITATION_NEEDS_PERSON == (
         "Your AI app cannot display an approval prompt, so `as-mcp-server` did not "
         "apply this change. Setting `OPENVPN_AS_APPROVAL=auto` does not bypass this "
@@ -1084,7 +1084,7 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "account ({name}). Make it in the Admin UI if it is really intended."
     )
     assert texts.MSG_AUTO_LIMIT == (
-        "Refused in automatic approval mode: {reason}. Repeat it in an app that "
+        "Action blocked in automatic approval mode: {reason}. Repeat it in an app that "
         "shows the approval prompt, or in the Admin UI."
     )
     assert texts.MSG_USE_BLOCK == (
@@ -1123,9 +1123,9 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "update the settings in the OpenVPN Access Server Admin UI."
     )
     assert texts.NOTE_ACCESS_LIST_RESTART == (
-        "Changes saved. OpenVPN Access Server applies an updated access list "
-        "only after you perform a warm restart, which may briefly reconnect "
-        "some users. Until then, the previous access list remains active. "
+        "Changes saved. OpenVPN Access Server applies an updated access control rule "
+        "only after you perform a warm restart, which may briefly reconnect some "
+        "users. Until then, the previous access control rule remains active. "
         "Confirm with the VPN administrator before running `warm_restart`."
     )
     assert texts.NOTE_DOMAIN_RULES == (
@@ -1146,34 +1146,36 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "the rule set, use `delete_access_rulesets`."
     )
     assert texts.MSG_DUPLICATE_ENTRY == (
-        "Action blocked: The access list for `{owner}` already includes `{entry}`."
+        "Action blocked: The access control rule for `{owner}` already includes "
+        "`{entry}`."
     )
     assert texts.MSG_CONFLICT_ENTRY == (
-        "Action blocked: the access list of {owner} already has {entry} with "
+        "Action blocked: The access control rule of {owner} already has {entry} with "
         "the opposite action. Remove it in the same call if the new entry "
         "should replace it."
     )
     assert texts.MSG_NOT_WRITABLE == (
-        "Action blocked: The access list for `{owner}` contains `{entry}`, "
+        "Action blocked: The access control rule for `{owner}` contains `{entry}`, "
         "which the Web API cannot rewrite, and applying this change requires "
         "rewriting that entry. To apply this change, update the settings in the "
         "OpenVPN Access Server Admin UI."
     )
     assert texts.MSG_NO_SUCH_ENTRY == (
-        "Action blocked: The access list for `{owner}` does not include `{entry}`."
+        "Action blocked: The access control rule for `{owner}` does not include "
+        "`{entry}`."
     )
     assert texts.WARN_HIDDEN == (
         "`{entry}` has no effect because `{earlier}` is evaluated first and "
         "matches the same traffic."
     )
-    # Wording of Iulian, 2 Dec 2026.
+    # Wording of the product owner, 2 Dec 2026.
     assert texts.WARN_RULE_HIDDEN == (
         "This rule will have no effect: `{rule}` ({where}). Because the rule "
         "`{earlier}` ({earlier_where}) is evaluated first and matches all domain "
         "names, OpenVPN Access Server never reaches the `{action}` rule. To apply the "
         "`{action}` rule, place it before position {position}."
     )
-    # Wording of Iulian, 1 Dec 2026.
+    # Wording of the product owner, 1 Dec 2026.
     assert texts.MSG_BLOCK_OWN_GROUP == (
         "Action blocked: OpenVPN Access Server does not allow an administrator to "
         "block the group assigned to their own account, and `as-mcp-server` signs in "
@@ -1181,14 +1183,15 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "`{group}`, sign in as an administrator outside that group, for example, "
         "through the OpenVPN Access Server Admin UI."
     )
-    # Wording of Iulian, 3 Dec 2026.
+    # Wording of the product owner, 3 Dec 2026.
     assert texts.WARN_ACCESS_LIST_POOL == (
-        "Note: Because `{name}` has a dedicated access list, OpenVPN Access Server "
+        "Note: Because `{name}` has a dedicated access control rule, OpenVPN Access "
+        "Server "
         "will continue assigning them a VPN IP address from their current address "
         "pool until you perform a warm restart. To apply this change, run "
         "`warm_restart`."
     )
-    # Wording of Iulian, 2 Dec 2026.
+    # Wording of the product owner, 2 Dec 2026.
     assert texts.MSG_WRITE_BUSY == (
         "Action blocked: Another `as-mcp-server` process on this machine is currently "
         "modifying this OpenVPN Access Server instance and did not complete within "

@@ -304,7 +304,7 @@ async def test_an_autologin_profile_is_refused_in_auto_mode_also_for_a_user_with
 ) -> None:
     server = FakeServer(tmp_path, mode="auto")
     assert server.users[1]["autologin"]["value"] is True  # alice
-    with pytest.raises(ToolError, match="Refused in automatic approval mode"):
+    with pytest.raises(ToolError, match="Action blocked in automatic approval mode"):
         await server.call(
             "create_connection_profile",
             {"usernames": ["alice"], "profile_type": "autologin"},

@@ -223,7 +223,7 @@ async def test_a_download_link_is_saved_with_its_expiry_and_never_returned(
         live.auto, "create_profile_download_link", {"usernames": [SCRATCH]}
     )
     assert auto["approval"] == "auto" and auto["items"][0]["outcome"] == "done"
-    with pytest.raises(ToolError, match="Refused in automatic approval mode"):
+    with pytest.raises(ToolError, match="Action blocked in automatic approval mode"):
         await call_tool(
             live.auto,
             "create_profile_download_link",
