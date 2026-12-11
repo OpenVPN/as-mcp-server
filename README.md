@@ -621,7 +621,7 @@ On a server that is in no cluster nothing changes.
 | 3.0.x | not supported (Web API v0.1) |
 
 Access Server 3.3.0 adds policy sets (location, time and device conditions for a connection).
-as-mcp-server 0.3.1 has no tools for them; manage them in the Admin UI.
+as-mcp-server 0.3.1 has no tools for them; manage them in the Admin UI or with `sacli`.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a
 matching `as-mcp-server` release. Please open an issue with the server version if a tool

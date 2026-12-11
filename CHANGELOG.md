@@ -12,7 +12,7 @@ Access Server 3.3.0 support, a notice after an upgrade, and one wording for refu
 ### Added
 - Access Server 3.3.0 is tested: all tools verified, read and write. Access Server 3.3.0
   adds policy sets (location, time and device conditions for a connection); as-mcp-server has
-  no tools for them, manage them in the Admin UI.
+  no tools for them, manage them in the Admin UI or with `sacli`.
 - A notice after the version changed. as-mcp-server keeps the last version it announced in
   `state.json` in the configuration directory (readable by its owner only; nothing in it
   leaves the machine). After an install, upgrade or downgrade the first successful tool
