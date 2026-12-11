@@ -383,7 +383,7 @@ A profile file is named `<date>-<time>-profile-userlocked-<user>.ovpn` or
 two words, so the name tells the kind of profile.
 The support report is saved as Access Server returns it, with one change: a private key that
 Access Server leaves in it (the two `acme.internal` keys of a server with a Let's Encrypt
-certificate; Access Server 3.3 redacts them itself, older versions do not) is replaced with
+certificate; Access Server 3.3.0 redacts them itself, older versions do not) is replaced with
 `[redacted by as-mcp-server]`.
 A `~` at the start of `OPENVPN_AS_OUTPUT_DIR` is your home folder. Give a full path: a relative
 one is taken from the working directory of the server process, which your AI app chooses. A
@@ -430,7 +430,7 @@ answers the real address and opens nothing; `deny` refuses the name on 3.2 and a
 real address on 3.1, but never blocks the address itself: an access list that allows it still
 lets the traffic through. To block an address, change the access list. Of two rule sets of
 one owner, and of two rules in one rule set, the lower position applies first. Access Server
-up to 3.2 does not list a rule set without an owner, and 3.3 lists it. Either way a new rule set
+up to 3.2.4 does not list a rule set without an owner, and 3.3.0 lists it. Either way a new rule set
 needs an owner, and taking a rule set away from its last owner is refused; delete it instead.
 All of this was measured on 3.1.0 and 3.2.4 and holds on 3.3.0, apart from the listing.
 
@@ -440,7 +440,8 @@ them either, and `sacli` shows them. When a change writes such an entry, the app
 and the result say so: "The OpenVPN Access Server Admin UI does not display this entry, but you
 can view it using the `sacli` command-line tool."
 
-**Access Server versions.** Write mode is tested on Access Server 3.1 and 3.2. On a newer
+**Access Server versions.** Write mode is tested on Access Server 3.1.0, 3.2.4 and 3.3.0;
+every 3.1.x, 3.2.x and 3.3.x release counts as tested. On a newer
 version every approval text and result carries a warning that the version is not on the
 tested list; below 3.1, or when the version cannot be read, writes are refused.
 
@@ -619,7 +620,7 @@ On a server that is in no cluster nothing changes.
 | 3.1.0 | all tools verified, read and write |
 | 3.0.x | not supported (Web API v0.1) |
 
-Access Server 3.3 adds policy sets (location, time and device conditions for a connection).
+Access Server 3.3.0 adds policy sets (location, time and device conditions for a connection).
 as-mcp-server 0.3.1 has no tools for them; manage them in the Admin UI.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a

@@ -31,7 +31,7 @@ CHANGELOG = "Details: https://github.com/OpenVPN/as-mcp-server/blob/main/CHANGEL
 ONCE = "Tell the administrator about this once."
 HIGHLIGHTS = (
     "What is new in 0.3.1:\n"
-    "- OpenVPN Access Server 3.3 is supported.\n"
+    "- OpenVPN Access Server 3.3.0 is supported.\n"
     "- Every refusal now starts with `Action blocked:`.\n"
     "- With write mode off, the agent explains how to turn it on.\n"
 )

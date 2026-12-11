@@ -263,7 +263,7 @@ NOTICE_DETAILS = (
 NOTICE_TELL_ONCE = "Tell the administrator about this once."
 NOTICE_HIGHLIGHTS: dict[str, tuple[str, ...]] = {
     "0.3.1": (
-        "OpenVPN Access Server 3.3 is supported.",
+        "OpenVPN Access Server 3.3.0 is supported.",
         "Every refusal now starts with `Action blocked:`.",
         "With write mode off, the agent explains how to turn it on.",
     ),

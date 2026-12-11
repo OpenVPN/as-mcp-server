@@ -7,10 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.3.1] - Unreleased
 
-Access Server 3.3 support, a notice after an upgrade, and one wording for refused actions.
+Access Server 3.3.0 support, a notice after an upgrade, and one wording for refused actions.
 
 ### Added
-- Access Server 3.3 is tested (on 3.3.0): all tools verified, read and write. Access Server 3.3
+- Access Server 3.3.0 is tested: all tools verified, read and write. Access Server 3.3.0
   adds policy sets (location, time and device conditions for a connection); as-mcp-server has
   no tools for them, manage them in the Admin UI.
 - A notice after the version changed. as-mcp-server keeps the last version it announced in
@@ -29,7 +29,7 @@ Access Server 3.3 support, a notice after an upgrade, and one wording for refuse
   itself; as-mcp-server still redacts them for older versions.
 
 ### Fixed
-- A rule set without an owner is shown correctly on Access Server 3.3, which lists it (older
+- A rule set without an owner is shown correctly on Access Server 3.3.0, which lists it (older
   versions do not). Before, the delete question showed "None (user) at position None". A new
   rule set still needs an owner, and a rule set is still not taken from its last owner.
 - README said that `uvx` keeps using the version it first cached. Measured with uv 0.11.15:

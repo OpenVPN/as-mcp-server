@@ -1313,7 +1313,7 @@ def _owned(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _unowned(ruleset_id: int) -> str:
     return (
-        f"rule set {ruleset_id} has no owner (Access Server before 3.3 does not "
+        f"rule set {ruleset_id} has no owner (Access Server before 3.3.0 does not "
         "list such a rule set); give it an owner with assign_access_ruleset or "
         "delete it with delete_access_rulesets"
     )
