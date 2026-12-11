@@ -1,6 +1,7 @@
 """A notice from as-mcp-server itself after its version changed on this machine.
 
-The first successful tool result of a process carries one extra text block when the
+The first successful tool result of a process carries the notice, as one extra text
+block and as the key `notice_from_as_mcp_server` of the structured output, when the
 version in `state.json` (configuration directory, owner only) differs from the
 running one. The block is our own text, not Access Server data, and says so. Nothing
 here may fail a tool call: a broken state file counts as none, and a folder that
@@ -34,6 +35,7 @@ from as_mcp_server.texts import (
 
 log = logging.getLogger(__name__)
 STATE_FILE = "state.json"
+NOTICE_KEY = "notice_from_as_mcp_server"
 _VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
 
 
@@ -93,9 +95,11 @@ def _write(path: Path, version: str) -> None:
 class VersionNotice(Middleware):
     """Adds the notice to the first successful tool result of the process.
 
-    A middleware, not a tool or output change: an extra content block leaves every
-    tool's structured output and output schema as they are.
+    A middleware, not a tool change: the notice is one extra content block and one
+    extra key in the structured output, which every output schema allows.
     """
+
+    enabled = True  # the tests of other features turn it off
 
     def __init__(self, config_dir: Path) -> None:
         self.path = Path(config_dir) / STATE_FILE
@@ -103,7 +107,9 @@ class VersionNotice(Middleware):
 
     async def on_call_tool(self, context: Any, call_next: Any) -> Any:
         result = await call_next(context)
-        if self._done or not isinstance(result, ToolResult) or result.is_error:
+        if not self.enabled or self._done:
+            return result
+        if not isinstance(result, ToolResult) or result.is_error:
             return result
         self._done = True
         try:
@@ -113,6 +119,12 @@ class VersionNotice(Middleware):
                     *result.content,
                     TextContent(type="text", text=text),
                 ]
+                # Some apps give the model only the structured part of a result.
+                if isinstance(result.structured_content, dict):
+                    result.structured_content = {
+                        NOTICE_KEY: text,
+                        **result.structured_content,
+                    }
                 _write(self.path, __version__)
         except Exception:
             log.exception("The version notice failed; the tool result is unchanged.")

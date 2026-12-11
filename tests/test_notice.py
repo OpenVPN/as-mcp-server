@@ -213,5 +213,11 @@ async def test_a_real_tool_call_carries_the_notice_once_and_keeps_its_data(
     texts = [block.text for block in first.content]
     assert texts[-1].startswith("Notice from as-mcp-server: version 0.3.1")
     assert texts[:-1] == [block.text for block in second.content]
-    assert first.structured_content == second.structured_content
+    # Apps that give the model only the structured output see the notice too.
+    assert first.structured_content == {
+        "notice_from_as_mcp_server": texts[-1],
+        **second.structured_content,
+    }
+    assert next(iter(first.structured_content)) == "notice_from_as_mcp_server"
+    assert "notice_from_as_mcp_server" not in second.structured_content
     assert announced(tmp_path) == "0.3.1"
