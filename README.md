@@ -432,7 +432,7 @@ lets the traffic through. To block an address, change the access list. Of two ru
 one owner, and of two rules in one rule set, the lower position applies first. Access Server
 up to 3.2 does not list a rule set without an owner, and 3.3 lists it. Either way a new rule set
 needs an owner, and taking a rule set away from its last owner is refused; delete it instead.
-All of this was measured on 3.1.0 and 3.2.4; 3.3.0 differs only in listing a rule set without an owner.
+All of this was measured on 3.1.0 and 3.2.4 and holds on 3.3.0, apart from the listing.
 
 The Admin UI of 3.1.0 and 3.2.4 does not show deny entries of access lists, nor domain rules of
 type `subdomain` or with the action `deny` or `bypass` (checked in its code). It does not delete

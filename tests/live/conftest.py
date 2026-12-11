@@ -19,13 +19,13 @@ from as_mcp_server.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "dev" / ".local"
-STAND_VERSIONS = {"as-latest": "3.2.4", "as-3-1-0": "3.1.0", "as-3-3-0": "3.3.0"}
-# OPENVPN_AS_LIVE_STANDS=as-3-3-0 runs the live tests against the named stands only.
+STAND_VERSIONS = {"as-latest": "3.3.0", "as-3-2-4": "3.2.4", "as-3-1-0": "3.1.0"}
+# OPENVPN_AS_LIVE_STANDS=as-latest runs the live tests against the named stands only.
 STANDS = [
     name
-    for name in os.environ.get("OPENVPN_AS_LIVE_STANDS", "as-latest,as-3-1-0").split(
-        ","
-    )
+    for name in os.environ.get(
+        "OPENVPN_AS_LIVE_STANDS", ",".join(STAND_VERSIONS)
+    ).split(",")
     if name
 ]
 

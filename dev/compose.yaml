@@ -1,8 +1,10 @@
 # Disposable Access Server instances for the as-mcp-server dev loop.
 # Only the Admin UI / Web API port (943) is published; VPN ports are not needed for API tests.
 services:
+  # Access Server 3.3.0, built from the packages (no official image yet).
   as-latest:
-    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    build: ./as-3-3-0
+    image: as-mcp-dev/openvpn-as:3.3.0
     container_name: as-latest
     devices:
       - /dev/net/tun:/dev/net/tun
@@ -12,7 +14,7 @@ services:
     ports:
       - "943:943"
     volumes:
-      - as-latest-data:/openvpn
+      - as-3-3-0-data:/openvpn
     networks:
       default: {}
       probe:
@@ -41,12 +43,11 @@ services:
     profiles:
       - compat
 
-  # Access Server 3.3.0, built from the packages (no official image yet). Start on demand:
-  #   docker compose --profile as33 up -d --build
-  as-3-3-0:
-    build: ./as-3-3-0
-    image: as-mcp-dev/openvpn-as:3.3.0
-    container_name: as-3-3-0
+  # The previous minor, 3.2.4. Starts with the compat profile.
+  as-3-2-4:
+    build: ./as-3-2-4
+    image: as-mcp-dev/openvpn-as:3.2.4
+    container_name: as-3-2-4
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
@@ -55,14 +56,14 @@ services:
     ports:
       - "947:943"
     volumes:
-      - as-3-3-0-data:/openvpn
+      - as-3-2-4-data:/openvpn
     networks:
       default: {}
       probe:
         ipv4_address: 10.77.0.4
     restart: unless-stopped
     profiles:
-      - as33
+      - compat
 
   # RADIUS server that always answers with a challenge/response round.
   # Reached by the Access Server containers as host "radius" on the compose network.
@@ -108,14 +109,23 @@ services:
     env_file: ./.local/cluster.env
     volumes:
       - cluster-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
     restart: unless-stopped
     profiles:
       - cluster
 
   as-c1:
-    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    build: ./as-3-3-0
+    image: as-mcp-dev/openvpn-as:3.3.0
     container_name: as-c1
     hostname: as-c1
+    depends_on:
+      cluster-db:
+        condition: service_healthy
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
@@ -130,9 +140,13 @@ services:
       - cluster
 
   as-c2:
-    image: openvpn/openvpn-as:3.2.4-f3c295a7-Ubuntu26
+    build: ./as-3-3-0
+    image: as-mcp-dev/openvpn-as:3.3.0
     container_name: as-c2
     hostname: as-c2
+    depends_on:
+      cluster-db:
+        condition: service_healthy
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
@@ -153,9 +167,9 @@ networks:
         - subnet: 10.77.0.0/24
 
 volumes:
-  as-latest-data:
-  as-3-1-0-data:
   as-3-3-0-data:
+  as-3-2-4-data:
+  as-3-1-0-data:
   cluster-db-data:
   as-c1-data:
   as-c2-data:
