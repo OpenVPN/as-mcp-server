@@ -244,3 +244,25 @@ READ_ONLY_HINT = (
     "turned on by setting `OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration of "
     "this app and restarting the app. Do not try to make the change another way.\n"
 )
+# The notice after a version change (notice.py); placeholders filled in code.
+NOTICE_FIRST_RUN = (
+    "Notice from as-mcp-server: version {new} is running on this machine for the "
+    "first time."
+)
+NOTICE_UPDATED = "Notice from as-mcp-server: updated from version {old} to {new}."
+NOTICE_DOWNGRADE = (
+    "Notice from as-mcp-server: version {new} is running; this machine ran the "
+    "newer version {old} before."
+)
+NOTICE_WHAT_IS_NEW = "What is new in {new}:"
+NOTICE_DETAILS = (
+    "Details: https://github.com/OpenVPN/as-mcp-server/blob/main/CHANGELOG.md"
+)
+NOTICE_TELL_ONCE = "Tell the administrator about this once."
+NOTICE_HIGHLIGHTS: dict[str, tuple[str, ...]] = {
+    "0.3.1": (
+        "OpenVPN Access Server 3.3 is supported.",
+        "Every refusal now starts with `Action blocked:`.",
+        "With write mode off, the agent explains how to turn it on.",
+    ),
+}

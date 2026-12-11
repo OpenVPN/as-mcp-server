@@ -15,6 +15,7 @@ from as_mcp_server.audit import AuditLog
 from as_mcp_server.client import ClientHolder
 from as_mcp_server.config import DEFAULT_PROFILE, INSECURE_WARNING
 from as_mcp_server.limits import ToolCallLimit
+from as_mcp_server.notice import VersionNotice
 from as_mcp_server.settings import Settings
 from as_mcp_server.texts import READ_ONLY_HINT
 from as_mcp_server.tools import register_tools
@@ -171,6 +172,7 @@ def build(
         mask_error_details=True,
     )
     mcp.add_middleware(limit if limit is not None else ToolCallLimit())
+    mcp.add_middleware(VersionNotice(settings.config_dir))
     holder = ClientHolder(settings, profile, transport)
     register_tools(mcp, holder)
     if settings.write_tools:
