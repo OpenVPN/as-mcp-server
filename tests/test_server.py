@@ -18,6 +18,7 @@ from as_mcp_server import __version__
 from as_mcp_server.config import INSECURE_WARNING
 from as_mcp_server.server import INSTRUCTIONS, WRITE_INSTRUCTIONS, build
 from as_mcp_server.settings import Settings
+from as_mcp_server.texts import READ_ONLY_HINT
 from tests.conftest import LOGIN, MFAAUTH, Router, body_of, load_fixture
 
 pytestmark = pytest.mark.usefixtures("clean_env")
@@ -572,3 +573,23 @@ async def test_a_turned_down_approval_answer_leaves_no_argument_in_the_audit_log
     assert line["target"] == ""
     kept = {key: value for key, value in line.items() if key not in ("ts", "change_id")}
     assert "734562" not in json.dumps(kept) and "made-up-pass-9" not in json.dumps(kept)
+
+
+async def test_read_mode_instructions_say_how_to_turn_on_write_mode(
+    tmp_path: Path,
+) -> None:
+    mcp, _ = server_for(tmp_path, {})
+    async with Client(mcp, mode="legacy") as client:
+        instructions = client.initialize_result.instructions
+    assert READ_ONLY_HINT in instructions
+    assert "OPENVPN_AS_WRITE_TOOLS=true" in READ_ONLY_HINT
+
+
+async def test_write_mode_instructions_leave_out_the_read_only_hint(
+    tmp_path: Path,
+) -> None:
+    mcp, _ = server_for(tmp_path, {}, write_tools=True)
+    async with Client(mcp, mode="legacy") as client:
+        instructions = client.initialize_result.instructions
+    assert READ_ONLY_HINT not in instructions
+    assert "OPENVPN_AS_WRITE_TOOLS" not in instructions

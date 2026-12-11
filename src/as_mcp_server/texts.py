@@ -237,3 +237,10 @@ NOTE_MFA_RESET = (
     "The user must configure multi-factor authentication (MFA) again on their "
     "next sign-in."
 )
+# Read mode only: an admin who asks for a change learns how to get the write tools.
+READ_ONLY_HINT = (
+    "This server runs in read-only mode: the tools that change OpenVPN Access Server "
+    "are turned off. When the administrator asks for a change, say that write mode is "
+    "turned on by setting `OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration of "
+    "this app and restarting the app. Do not try to make the change another way.\n"
+)

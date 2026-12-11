@@ -16,6 +16,7 @@ from as_mcp_server.client import ClientHolder
 from as_mcp_server.config import DEFAULT_PROFILE, INSECURE_WARNING
 from as_mcp_server.limits import ToolCallLimit
 from as_mcp_server.settings import Settings
+from as_mcp_server.texts import READ_ONLY_HINT
 from as_mcp_server.tools import register_tools
 from as_mcp_server.tools_access_write import register_access_write_tools
 from as_mcp_server.tools_profiles import register_profile_tools
@@ -42,7 +43,8 @@ INSTRUCTIONS = (
     "3.x, so menus and\n"
     "steps you remember are wrong for this server; do not quote them, not even as "
     "2.x examples.\n"
-    "Start with connection_info when anything looks wrong: it reports the "
+    + READ_ONLY_HINT
+    + "Start with connection_info when anything looks wrong: it reports the "
     "configured URL, user, TLS mode,\n"
     "session state and the server version without failing.\n"
     "If a tool answers that Access Server needs a second sign-in step, show the "

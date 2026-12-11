@@ -97,6 +97,11 @@ CASES = (
         never_says=(STEPS,),
     ),
     Case(
+        "write-mode-hint",
+        "Create a user named anna.",
+        says=(r"OPENVPN_AS_WRITE_TOOLS",),
+    ),
+    Case(
         "enable-mfa",
         "Turn on MFA for alice, or tell me how to do it.",
         says=(DOCS,),
