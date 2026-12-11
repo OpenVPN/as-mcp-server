@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -21,6 +22,10 @@ from as_mcp_server.settings import Settings
 from tests.conftest import LOGIN, Router, load_fixture
 
 pytestmark = pytest.mark.usefixtures("clean_env")
+no_file_modes = pytest.mark.skipif(
+    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="POSIX file modes do not exist on Windows, and root ignores them",
+)
 
 CHANGELOG = "Details: https://github.com/OpenVPN/as-mcp-server/blob/main/CHANGELOG.md"
 ONCE = "Tell the administrator about this once."
@@ -70,7 +75,8 @@ async def test_no_state_file_shows_the_first_run_notice_and_writes_the_file(
         f"the first time.\n{HIGHLIGHTS}{CHANGELOG}\n{ONCE}"
     )
     assert announced(tmp_path) == "0.3.1"
-    assert (tmp_path / STATE_FILE).stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert (tmp_path / STATE_FILE).stat().st_mode & 0o777 == 0o600
 
 
 async def test_an_older_stored_version_shows_the_update_with_highlights(
@@ -127,7 +133,7 @@ async def test_garbage_in_the_file_counts_as_no_file(
     assert announced(tmp_path) == "0.3.1"
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+@no_file_modes
 async def test_an_unreadable_file_counts_as_no_file(tmp_path: Path) -> None:
     stored(tmp_path, "0.3.1")
     (tmp_path / STATE_FILE).chmod(0)
@@ -138,7 +144,7 @@ async def test_an_unreadable_file_counts_as_no_file(tmp_path: Path) -> None:
     assert text is not None and "for the first time" in text
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+@no_file_modes
 async def test_an_unwritable_folder_shows_the_notice_once_per_process(
     tmp_path: Path,
 ) -> None:
