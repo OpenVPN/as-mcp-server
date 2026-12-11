@@ -2544,7 +2544,7 @@ async def test_a_group_with_no_connected_member_disconnects_nobody(
 async def test_two_groups_in_one_call_each_disconnect_their_own_members(
     tmp_path: Path,
 ) -> None:
-    """QA TC624: the second group's members were cut under the first item, and the
+    """The second group's members were cut under the first item, and the
     first group's member stayed connected."""
     server = FakeServer(tmp_path)
     server.groups["contractors"] = {"own": {}}

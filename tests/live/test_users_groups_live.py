@@ -678,7 +678,7 @@ async def test_block_group_disconnects_the_members_it_blocks(scratch) -> None:
 async def test_two_groups_in_one_call_each_disconnect_their_own_members(
     scratch,
 ) -> None:
-    """QA TC624: each item disconnects the members of its own group."""
+    """Each item disconnects the members of its own group."""
     require_client_image()
     first_user, second_user = scratch.user, scratch.other
     await scratch.call(
