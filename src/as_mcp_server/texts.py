@@ -103,7 +103,7 @@ NOTE_NO_SESSION = (
     "is already disconnected."
 )
 MSG_ONE_TARGET = "Give exactly one of {a} or {b}."
-# The AS team (AS-6617): the global subnet rules are configuration keys.
+# Confirmed by the Access Server team: the global subnet rules are configuration keys.
 NOTE_GLOBAL_IP = (
     "Global IP/subnet rules are server settings, not access lists: read "
     "vpn.server.routing.private_network.0, .1, ..., "

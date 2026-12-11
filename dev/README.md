@@ -257,7 +257,7 @@ Measured on 3.1.0 and 3.2.4 on 2026-11-14, with the API and with real VPN client
 ### What Access Server does with access lists (measured, for 0.3.0)
 
 Measured on 3.1.0 and 3.2.4 on 2026-11-16 with a real client and pings through the VPN to
-an address only the server has (the AS team said the same on AS-6617 on 2026-11-13):
+an address only the server has (the Access Server team said the same on 2026-11-13):
 
 - An entry added with `/userprop/access/set` (class `route` or `nat`, for a user) does not
   take effect for the connected user, and not after the user reconnects either. It takes

@@ -7,7 +7,7 @@ mode. Measured on 3.1.0 and 3.2.4: `POST /server/restart?restartMode=warm` answe
 answers 400 when the firewall configuration has errors. A connected client can be
 told to reconnect by a warm restart; the AS team names changed access rules and
 split-tunnel routes as causes. A session of a user who was moved to another group
-is not moved by it (AS-1644).
+is not moved by it.
 
 In a cluster a restart reaches one node only, and the other nodes keep waiting
 for theirs (AS team, 2026-12-09). Measured on a two-node cluster of 3.2.4: the
