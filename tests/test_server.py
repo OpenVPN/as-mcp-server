@@ -190,7 +190,7 @@ async def test_connection_info_warns_about_an_untested_server_in_write_mode(
     tmp_path: Path,
 ) -> None:
     status, info = load_fixture("server_info")
-    newer = {SERVER_INFO: (status, {**info, "version": "3.3.0"})}
+    newer = {SERVER_INFO: (status, {**info, "version": "3.4.0"})}
     mcp, _ = server_for(tmp_path, newer, write_tools=True, approval="auto")
     async with Client(mcp) as client:
         result = (await client.call_tool("connection_info", {})).structured_content

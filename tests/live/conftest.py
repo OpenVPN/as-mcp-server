@@ -19,7 +19,21 @@ from as_mcp_server.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "dev" / ".local"
-STANDS = ["as-latest", "as-3-1-0"]
+STAND_VERSIONS = {"as-latest": "3.2.4", "as-3-1-0": "3.1.0", "as-3-3-0": "3.3.0"}
+# OPENVPN_AS_LIVE_STANDS=as-3-3-0 runs the live tests against the named stands only.
+STANDS = [
+    name
+    for name in os.environ.get("OPENVPN_AS_LIVE_STANDS", "as-latest,as-3-1-0").split(
+        ","
+    )
+    if name
+]
+
+
+def mfa_secret_key(stand: str) -> str:
+    if stand == "as-latest":
+        return "MFA_ADMIN_TOTP_SECRET"
+    return "MFA_ADMIN_TOTP_SECRET_" + stand.removeprefix("as-").replace("-", "_")
 
 
 def pytest_collection_modifyitems(

@@ -18,7 +18,8 @@ from as_mcp_server.versions import (
     [
         ("3.1.0", "tested"),
         ("3.2.4", "tested"),
-        ("3.3.0", "untested"),
+        ("3.3.0", "tested"),
+        ("3.4.0", "untested"),
         ("4.0", "untested"),
         ("3.0.2", "unsupported"),
         ("", "unsupported"),
@@ -46,8 +47,8 @@ def test_the_untested_warning_names_both_minor_versions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("as_mcp_server.versions.__version__", "0.2.0")
-    assert untested_warning("3.3.1") == (
-        "Access Server 3.3 is not on the tested list of as-mcp-server 0.2"
+    assert untested_warning("3.4.1") == (
+        "Access Server 3.4 is not on the tested list of as-mcp-server 0.2"
     )
 
 
@@ -55,8 +56,8 @@ def test_the_untested_refusal_names_both_minor_versions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("as_mcp_server.versions.__version__", "0.3.0")
-    assert untested_refusal("3.3.1") == (
-        "Action blocked: OpenVPN Access Server `3.3` is not on the supported version "
+    assert untested_refusal("3.4.1") == (
+        "Action blocked: OpenVPN Access Server `3.4` is not on the supported version "
         "list for `as-mcp-server` `0.3`, and access control rules can be modified "
         "only on tested versions. To apply this change, update the settings in the "
         "OpenVPN Access Server Admin UI."

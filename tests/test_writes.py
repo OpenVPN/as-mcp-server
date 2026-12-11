@@ -638,27 +638,27 @@ async def test_an_unsupported_server_version_refuses_writes(
 async def test_an_untested_server_version_warns_in_preview_result_and_audit(
     tmp_path: Path,
 ) -> None:
-    stand = Stand(tmp_path, version="3.3.0")
+    stand = Stand(tmp_path, version="3.4.0")
     seen: list[str] = []
     result = await stand.call(to(2, "a"), seen=seen)
-    warning = next(note for note in result["notes"] if "3.3" in note)
+    warning = next(note for note in result["notes"] if "3.4" in note)
     assert "not on the tested list" in warning
     assert seen[0].endswith(f"\n\nWarning: {warning}")
     assert outcomes(result) == ["done"]
     (line,) = stand.audit()
-    assert line["version_tested"] is False and line["server_version"] == "3.3.0"
+    assert line["version_tested"] is False and line["server_version"] == "3.4.0"
 
 
 @pytest.mark.parametrize("mode", ["prompt", "auto"])
-async def test_an_op_that_refuses_untested_minors_writes_nothing_on_3_3(
+async def test_an_op_that_refuses_untested_minors_writes_nothing_on_3_4(
     tmp_path: Path, mode: str
 ) -> None:
-    stand = Stand(tmp_path, mode=mode, version="3.3.0")
+    stand = Stand(tmp_path, mode=mode, version="3.4.0")
     stand.op.refuse_untested = True
     seen: list[str] = []
     with pytest.raises(ToolError) as refused:
         await stand.call(to(2, "a"), seen=seen)
-    assert str(refused.value) == untested_refusal("3.3.0")
+    assert str(refused.value) == untested_refusal("3.4.0")
     assert seen == [] and stand.op.events == []
     (line,) = stand.audit()
     assert line["outcome"] == "failed" and line["version_tested"] is False

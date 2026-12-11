@@ -41,6 +41,29 @@ services:
     profiles:
       - compat
 
+  # Access Server 3.3.0, built from the packages (no official image yet). Start on demand:
+  #   docker compose --profile as33 up -d --build
+  as-3-3-0:
+    build: ./as-3-3-0
+    image: as-mcp-dev/openvpn-as:3.3.0
+    container_name: as-3-3-0
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - MKNOD
+    ports:
+      - "947:943"
+    volumes:
+      - as-3-3-0-data:/openvpn
+    networks:
+      default: {}
+      probe:
+        ipv4_address: 10.77.0.4
+    restart: unless-stopped
+    profiles:
+      - as33
+
   # RADIUS server that always answers with a challenge/response round.
   # Reached by the Access Server containers as host "radius" on the compose network.
   radius:
@@ -132,6 +155,7 @@ networks:
 volumes:
   as-latest-data:
   as-3-1-0-data:
+  as-3-3-0-data:
   cluster-db-data:
   as-c1-data:
   as-c2-data:

@@ -27,6 +27,7 @@ from as_mcp_server.texts import (
 )
 from as_mcp_server.tools_access_write import MSG_DEFAULT_OWNER, MSG_RULESET_NOTHING
 from tests.conftest import MODES
+from tests.live.conftest import STAND_VERSIONS
 from tests.live.probe import NAME_T1, NAME_T2, T1, T2, Probe
 from tests.live.test_users_groups_live import scratch  # noqa: F401  (the fixture)
 from tests.live.test_writes_live import sacli
@@ -268,7 +269,8 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
         assert "all users at position 100" in seen[0]
         made.remove(item["id"])
 
-        # A rule set without an owner is not listed, but can still be deleted.
+        # A rule set without an owner is not listed up to 3.2 and is listed from 3.3;
+        # it can be deleted on both.
         lost = (await api.post("/access/rulesets/add", {"name": name, "comment": ""}))[
             "id"
         ]
@@ -276,9 +278,9 @@ async def test_a_rule_set_is_created_renamed_and_deleted(scratch) -> None:  # no
         seen = []
         gone = await scratch.call("delete_access_rulesets", {"ids": [lost]}, seen=seen)
         assert gone["items"][0]["outcome"] == "done", gone
-        assert seen[0].splitlines()[1] == (
-            f"Action: Delete rule set (1 item): rule set {lost}"
-        )
+        listed = STAND_VERSIONS[scratch.live.name] >= "3.3"
+        label = f"{name} (id {lost})" if listed else f"rule set {lost}"
+        assert seen[0].splitlines()[1] == (f"Action: Delete rule set (1 item): {label}")
         made.remove(lost)
         with pytest.raises(ToolError) as error:
             await scratch.call("delete_access_rulesets", {"ids": [lost]})
@@ -638,7 +640,7 @@ async def test_domain_rules_open_a_name_and_refuse_it(scratch) -> None:  # noqa:
         client = await scratch.connect(name, profile)
         probe = Probe(client.name)
         refused = probe.lookup(NAME_T1)
-        if scratch.live.name == "as-latest":
+        if STAND_VERSIONS[scratch.live.name] >= "3.2":
             assert "REFUSED" in str(refused), refused
         else:
             assert refused == [T1], refused

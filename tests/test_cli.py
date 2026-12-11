@@ -312,7 +312,7 @@ def test_check_shows_write_mode_and_the_approval_setting(
     routed, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     status, info = load_fixture("server_info")
-    routed({SERVER_INFO: (status, {**info, "version": "3.3.0"})})
+    routed({SERVER_INFO: (status, {**info, "version": "3.4.0"})})
     for name, value in {
         "URL": "https://vpn.example.com:943",
         "USER": "openvpn",
@@ -324,7 +324,7 @@ def test_check_shows_write_mode_and_the_approval_setting(
     assert cli.main(["check"]) == 0
     out = capsys.readouterr().out
     assert "Writes:   on (OPENVPN_AS_WRITE_TOOLS=true), approval: auto" in out
-    assert "WARNING: Access Server 3.3 is not on the tested list" in out
+    assert "WARNING: Access Server 3.4 is not on the tested list" in out
 
 
 @pytest.mark.usefixtures("no_keyring")

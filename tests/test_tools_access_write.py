@@ -321,10 +321,10 @@ async def test_automatic_mode_refuses_every_access_list_change(tmp_path: Path) -
 
 
 async def test_an_untested_minor_is_refused(tmp_path: Path) -> None:
-    server = FakeServer(tmp_path, version="3.3.0", lists=[WIDE])
+    server = FakeServer(tmp_path, version="3.4.0", lists=[WIDE])
     with pytest.raises(ToolError) as refused:
         await server.call({"owner": "alice", "add": [DENY_HOST]})
-    assert str(refused.value) == untested_refusal("3.3.0")
+    assert str(refused.value) == untested_refusal("3.4.0")
     assert server.sent(LIST) == [] and server.sent(SET) == []
 
 

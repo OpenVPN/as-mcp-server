@@ -33,6 +33,7 @@ from as_mcp_server.texts import (
     MSG_NO_ELICITATION_NEEDS_PERSON,
 )
 from tests.conftest import call_tool, elicitation_handler
+from tests.live.conftest import STAND_VERSIONS
 from tests.live.vpn_clients import VpnClient, for_the_stand, require_client_image
 from tests.test_approval import YES
 
@@ -571,8 +572,9 @@ async def test_a_private_key_the_server_prints_is_cut_from_the_saved_report(
     stand, tmp_path: Path
 ) -> None:
     """Access Server prints the two ACME keys of a server with a Let's Encrypt
-    certificate in clear. The stand has none, so the settings are put there with
-    sacli and removed again; the value is marker text, not a key."""
+    certificate in clear, up to 3.2.4; from 3.3 it redacts them itself. The stand
+    has none, so the settings are put there with sacli and removed again; the value
+    is marker text, not a key."""
     name, settings = stand
     server = Live(name, settings, tmp_path)
     try:
@@ -587,7 +589,12 @@ async def test_a_private_key_the_server_prints_is_cut_from_the_saved_report(
     lines = text.strip().splitlines()
     for key in ACME_KEYS:
         (line,) = [found for found in lines if found.startswith(key)]
-        assert line.endswith(": [redacted by as-mcp-server]"), line
+        mark = (
+            "[redacted]"
+            if STAND_VERSIONS[name] >= "3.3"
+            else "[redacted by as-mcp-server]"
+        )
+        assert line.endswith(f": {mark}"), line
     assert "QVNNQ1BURVNUS0VZ" not in text and "PRIVATE KEY-----" not in text
     assert "Support summary" in lines[0] and "End Support summary" in lines[-1]
     assert result["size_bytes"] == path.stat().st_size > 10_000
