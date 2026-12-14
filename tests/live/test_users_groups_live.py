@@ -943,7 +943,7 @@ async def test_a_move_into_a_group_created_since_the_restart_warns_or_is_refused
     ):
         with pytest.raises(ToolError) as refused:
             await scratch.auto(tool, args)
-        assert "Action blocked in automatic approval mode: group" in str(
+        assert "Action blocked in automatic approval mode: Group" in str(
             refused.value
         ), tool
     assert str(refused.value) == MSG_AUTO_FRESH_GROUP.format(
