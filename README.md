@@ -254,8 +254,8 @@ does not suggest `OPENVPN_AS_APPROVAL=auto`: it says "Setting `OPENVPN_AS_APPROV
 not bypass this requirement", gives the reason, and points to an app that supports approval
 prompts, or to the Admin UI.
 With an app that speaks the MCP protocol of 2026-07-28 a question stays open for 10 minutes.
-A later answer is refused ("... came more than 10 minutes after the question, or does not
-belong to it. Nothing was changed. ..."), nothing changes and the audit log gets a
+A later answer is refused ("... arrived more than 10 minutes after the prompt, or does not
+match the request. No changes were made. ..."), nothing changes and the audit log gets a
 `refused_no_approval` line with the name of the tool and no arguments; ask for the change
 again.
 
@@ -620,8 +620,9 @@ On a server that is in no cluster nothing changes.
 | 3.1.0 | all tools verified, read and write |
 | 3.0.x | not supported (Web API v0.1) |
 
-Access Server 3.3.0 adds policy sets (location, time and device conditions for a connection).
-as-mcp-server 0.3.1 has no tools for them; manage them in the Admin UI or with `sacli`.
+OpenVPN Access Server 3.3.0 introduces policy sets (location, time, and device conditions for a
+connection). `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure
+them in the Admin Web UI or using `sacli`.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a
 matching `as-mcp-server` release. Please open an issue with the server version if a tool

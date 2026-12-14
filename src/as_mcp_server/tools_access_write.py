@@ -500,7 +500,10 @@ class _SaveAccessRuleset:
             if owner == DEFAULT_RECORD:
                 raise ToolError(MSG_DEFAULT_AS_OWNER)
             if owner in holders:
-                raise ToolError(f"Action blocked: {clean(owner)} is in owners twice.")
+                raise ToolError(
+                    f"Action blocked: `{clean(owner)}` is listed more than once in "
+                    "`owners`."
+                )
             kind = await kind_of(client, owner)
             if kind is None:
                 raise _unknown_owner(owner)
@@ -823,7 +826,8 @@ class _AssignAccessRuleset:
         if self.unassign:
             if has is None:
                 raise ToolError(
-                    f"Action blocked: {owner} does not have rule set {self.ruleset_id}."
+                    f"Action blocked: `{owner}` does not have rule set "
+                    f"`{self.ruleset_id}` assigned."
                 )
             keep = [
                 row for row in _owned(self._rows) if row.get("owner") not in self.taken
@@ -841,8 +845,9 @@ class _AssignAccessRuleset:
             )
         if has is not None and self.position in (None, has):
             raise ToolError(
-                f"Action blocked: {owner} already has rule set {self.ruleset_id} at "
-                f"position {has}. Give another position to move it there."
+                f"Action blocked: `{owner}` already has rule set `{self.ruleset_id}` "
+                f"assigned at position `{has}`. Specify a different position to move "
+                "it."
             )
         if self.position is None:
             used = [r["position"] for r in others if isinstance(r.get("position"), int)]
@@ -970,11 +975,13 @@ class _ModifyAccessRules:
         named = [update.id for update in item.update] + list(item.delete)
         for rule_id in named:
             if named.count(rule_id) > 1:
-                raise ToolError(f"Action blocked: Rule {rule_id} is named twice.")
+                raise ToolError(
+                    f"Action blocked: Rule `{rule_id}` is specified more than once."
+                )
             if rule_id not in by_id:
                 raise ToolError(
-                    f"Action blocked: Rule set {item.ruleset_id} has no rule with id "
-                    f"{rule_id}."
+                    f"Action blocked: Rule set `{item.ruleset_id}` does not contain a "
+                    f"rule with ID `{rule_id}`."
                 )
         lines = [f"deletes {_rule_label(by_id[gone])}" for gone in item.delete]
         wanted = [rule for rule in self._rules if rule.get("id") not in item.delete]
@@ -983,9 +990,9 @@ class _ModifyAccessRules:
             old = by_id[update.id]
             if old.get("type") != RULE_TYPE:
                 raise ToolError(
-                    f"Action blocked: Rule {update.id} is of type "
-                    f"{clean(old.get('type'))}, which as-mcp-server does not change; "
-                    "it can only delete it."
+                    f"Action blocked: Rule `{update.id}` is of type "
+                    f"`{clean(old.get('type'))}`, which `as-mcp-server` cannot modify; "
+                    "it can only delete rules of this type."
                 )
             given = {
                 "match_data": update.domain,
@@ -1006,7 +1013,8 @@ class _ModifyAccessRules:
             ]
             if not diffs:
                 raise ToolError(
-                    f"Action blocked: Rule {update.id} already has these values."
+                    f"Action blocked: Rule `{update.id}` already has these values "
+                    "configured."
                 )
             lines.append(f"changes rule {update.id}: " + ", ".join(diffs))
             wanted = [new if rule.get("id") == update.id else rule for rule in wanted]
@@ -1103,17 +1111,17 @@ def _check_place(rule: dict[str, Any], rules: list[dict[str, Any]]) -> None:
             continue
         if other.get("position") == rule["position"]:
             raise ToolError(
-                f"Action blocked: {_rule_label(other)} has position {rule['position']} "
-                "too, and which of two rules at one position applies first is not "
-                "known. Give another position."
+                f"Action blocked: {_rule_label(other)} is already assigned to position "
+                f"`{rule['position']}`, and evaluation order is undefined when two "
+                "rules share a position. Specify a different position."
             )
         if other.get("type") == RULE_TYPE and (
             other.get("match_type"),
             other.get("match_data"),
         ) == (rule["match_type"], rule["match_data"]):
             raise ToolError(
-                f"Action blocked: {_rule_label(other)} matches the same names. Change "
-                "it with update instead."
+                f"Action blocked: {_rule_label(other)} already matches the same domain "
+                "names. Modify it using `update` instead."
             )
 
 
@@ -1313,9 +1321,9 @@ def _owned(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _unowned(ruleset_id: int) -> str:
     return (
-        f"rule set {ruleset_id} has no owner (Access Server before 3.3.0 does not "
-        "list such a rule set); give it an owner with assign_access_ruleset or "
-        "delete it with delete_access_rulesets"
+        f"Rule set `{ruleset_id}` has no owner (OpenVPN Access Server versions "
+        "earlier than 3.3.0 do not list unowned rule sets); assign an owner using "
+        "`assign_access_ruleset` or delete it using `delete_access_rulesets`"
     )
 
 

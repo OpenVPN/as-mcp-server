@@ -28,12 +28,13 @@ no_file_modes = pytest.mark.skipif(
 )
 
 CHANGELOG = "Details: https://github.com/OpenVPN/as-mcp-server/blob/main/CHANGELOG.md"
-ONCE = "Tell the administrator about this once."
+ONCE = "Inform the administrator about this once."
 HIGHLIGHTS = (
-    "What is new in 0.3.1:\n"
-    "- OpenVPN Access Server 3.3.0 is supported.\n"
-    "- Every refusal now starts with `Action blocked:`.\n"
-    "- With write mode off, the agent explains how to turn it on.\n"
+    "What's new in version `0.3.1`:\n"
+    "- Added support for OpenVPN Access Server 3.3.0 in both read and write modes.\n"
+    "- The text returned by the MCP server to the AI agent is better formatted and "
+    "easier to read.\n"
+    "- When write mode is disabled, the agent now explains how to enable it.\n"
 )
 
 
@@ -71,7 +72,7 @@ async def test_no_state_file_shows_the_first_run_notice_and_writes_the_file(
 ) -> None:
     text = await first_text(VersionNotice(tmp_path))
     assert text == (
-        "Notice from as-mcp-server: version 0.3.1 is running on this machine for "
+        "Notice from `as-mcp-server`: Version `0.3.1` is running on this host for "
         f"the first time.\n{HIGHLIGHTS}{CHANGELOG}\n{ONCE}"
     )
     assert announced(tmp_path) == "0.3.1"
@@ -85,7 +86,8 @@ async def test_an_older_stored_version_shows_the_update_with_highlights(
     stored(tmp_path, "0.3.0")
     text = await first_text(VersionNotice(tmp_path))
     assert text == (
-        "Notice from as-mcp-server: updated from version 0.3.0 to 0.3.1.\n"
+        "Notice from `as-mcp-server`: Updated from version `0.3.0` to version "
+        "`0.3.1`.\n"
         f"{HIGHLIGHTS}{CHANGELOG}\n{ONCE}"
     )
     assert announced(tmp_path) == "0.3.1"
@@ -97,8 +99,8 @@ async def test_a_newer_stored_version_shows_the_downgrade_without_highlights(
     stored(tmp_path, "0.10.0")
     text = await first_text(VersionNotice(tmp_path))
     assert text == (
-        "Notice from as-mcp-server: version 0.3.1 is running; this machine ran the "
-        f"newer version 0.10.0 before.\n{CHANGELOG}\n{ONCE}"
+        "Notice from `as-mcp-server`: Version `0.3.1` is running; this host "
+        f"previously ran the newer version `0.10.0`.\n{CHANGELOG}\n{ONCE}"
     )
     assert announced(tmp_path) == "0.3.1"
 
@@ -115,7 +117,8 @@ async def test_a_version_without_highlights_has_no_what_is_new_block(
     stored(tmp_path, "0.3.1")
     text = await first_text(VersionNotice(tmp_path))
     assert text == (
-        "Notice from as-mcp-server: updated from version 0.3.1 to 0.9.0.\n"
+        "Notice from `as-mcp-server`: Updated from version `0.3.1` to version "
+        "`0.9.0`.\n"
         f"{CHANGELOG}\n{ONCE}"
     )
 
@@ -211,7 +214,7 @@ async def test_a_real_tool_call_carries_the_notice_once_and_keeps_its_data(
         first = await client.call_tool("connection_info", {})
         second = await client.call_tool("connection_info", {})
     texts = [block.text for block in first.content]
-    assert texts[-1].startswith("Notice from as-mcp-server: version 0.3.1")
+    assert texts[-1].startswith("Notice from `as-mcp-server`: Version `0.3.1`")
     assert texts[:-1] == [block.text for block in second.content]
     # Apps that give the model only the structured output see the notice too.
     assert first.structured_content == {

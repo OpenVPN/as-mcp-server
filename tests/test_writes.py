@@ -439,7 +439,7 @@ async def test_a_broken_read_is_refused_in_every_mode(tmp_path: Path) -> None:
         stand = Stand(tmp_path / mode, mode=mode)
         with pytest.raises(ToolError) as refused:
             await stand.call(to(2, "a", broken=True))
-        assert "cannot be computed (the record has no readable deny)" in str(
+        assert "cannot be evaluated (the record has no readable deny)" in str(
             refused.value
         )
         assert stand.op.applied == []
@@ -601,9 +601,12 @@ async def test_a_byte_counter_change_is_not_a_change(tmp_path: Path) -> None:
 async def test_more_than_100_items_and_duplicates_are_refused(tmp_path: Path) -> None:
     stand = Stand(tmp_path)
     many = to(2, *(f"n{i}" for i in range(MAX_ITEMS + 1)))
-    with pytest.raises(ToolError, match="101 items in one call; the limit is 100"):
+    with pytest.raises(
+        ToolError,
+        match="`101` items were provided in a single call; the maximum limit is `100`",
+    ):
         await stand.call(many)
-    with pytest.raises(ToolError, match="b is in the list twice"):
+    with pytest.raises(ToolError, match="`b` is listed more than once"):
         await stand.call([*to(2, "a"), *to(2, "B"), *to(2, "b")])
     with pytest.raises(ToolError, match="The list is empty"):
         await stand.call([])
@@ -629,7 +632,9 @@ async def test_an_unsupported_server_version_refuses_writes(
     tmp_path: Path, version: str
 ) -> None:
     stand = Stand(tmp_path, version=version)
-    with pytest.raises(ToolError, match=r"Writes need Access Server 3\.1 or newer"):
+    with pytest.raises(
+        ToolError, match=r"Write operations require OpenVPN Access Server 3\.1 or later"
+    ):
         await stand.call(to(2, "a"))
     assert stand.op.events == []
     assert [line["outcome"] for line in stand.audit()] == ["failed"]
@@ -846,7 +851,7 @@ async def test_a_signed_in_account_without_a_user_record_refuses_every_write(
     stand = Stand(tmp_path, mode=mode, users=[record("somebody-else")])
     with pytest.raises(ToolError) as refused:
         await stand.call(to(2, "a"))
-    assert "The state of the signed-in account (openvpn) cannot be read" in str(
+    assert "The status of the signed-in account (`openvpn`) cannot be read" in str(
         refused.value
     )
     assert stand.op.events == []
@@ -929,9 +934,9 @@ async def test_read_user_and_read_group_find_exact_names_only(tmp_path: Path) ->
         await read_user(client, "staff")
     with pytest.raises(ToolError, match="alice is a user, not a group"):
         await read_group(client, "alice")
-    with pytest.raises(ToolError, match="__DEFAULT__ is the server's default record"):
+    with pytest.raises(ToolError, match="`__DEFAULT__` is the server's default record"):
         await read_user(client, "__DEFAULT__")
-    with pytest.raises(ToolError, match="__DEFAULT__ is the server's default record"):
+    with pytest.raises(ToolError, match="`__DEFAULT__` is the server's default record"):
         await read_group(client, "__DEFAULT__")
     with pytest.raises(ToolError, match="no user named a b on this"):
         await read_user(client, "a\nb")
@@ -1015,7 +1020,7 @@ async def test_a_record_that_cannot_be_read_is_a_refusal_with_an_audit_line(
         raise CannotCompute("the record has no readable deny")
 
     stand.op.read = unreadable  # type: ignore[method-assign]
-    with pytest.raises(ToolError, match="cannot be computed"):
+    with pytest.raises(ToolError, match="cannot be evaluated"):
         await stand.call(to(2, "a"))
     assert [line["outcome"] for line in stand.audit()] == ["failed"]
 
@@ -1080,16 +1085,18 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "Changed on the server since the preview; nothing was written."
     )
     assert texts.MSG_LOCKOUT == (
-        "Action blocked: This change would lock as-mcp-server out of its own admin "
-        "account ({name}). Make it in the Admin UI if it is really intended."
+        "Action blocked: This change would lock `as-mcp-server` out of its own "
+        "administrator account (`{name}`). Apply this change in the Admin Web UI if "
+        "intended."
     )
     assert texts.MSG_AUTO_LIMIT == (
-        "Action blocked in automatic approval mode: {reason}. Repeat it in an app that "
-        "shows the approval prompt, or in the Admin UI."
+        "Action blocked in automatic approval mode: {reason}. Retry the operation in "
+        "an application that supports confirmation prompts, or configure it in the "
+        "Admin Web UI."
     )
     assert texts.MSG_USE_BLOCK == (
-        "Action blocked: Use block_user to block a user; it also disconnects the "
-        "user's sessions."
+        "Action blocked: Use `block_user` to block a user; this also disconnects the "
+        "user's active sessions."
     )
     assert texts.MSG_NOT_DISCONNECTED == (
         "{name} is blocked but is not disconnected by this change; use "
@@ -1256,7 +1263,7 @@ async def test_a_late_answer_is_refused_in_plain_words_and_audited(
             )
     message = MSG_LATE_ANSWER.format(tool="fake_change")
     assert refused.value.error.message == message
-    assert "more than 10 minutes" in message and "Nothing was changed" in message
+    assert "more than 10 minutes" in message and "No changes were made" in message
     assert stand.op.applied == []
     (line,) = stand.audit()
     assert line["outcome"] == "refused_no_approval" and line["error"] == message

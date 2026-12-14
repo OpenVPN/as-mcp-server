@@ -176,7 +176,7 @@ async def test_an_autologin_profile_needs_a_person_and_the_users_right(live) -> 
     assert listed["profile_type"] == "autologin"
     assert "auth-user-pass" not in Path(item["path"]).read_text("utf-8")
     # alice has no autologin right on the stand.
-    with pytest.raises(ToolError, match="Autologin is off for user alice"):
+    with pytest.raises(ToolError, match="Autologin is disabled for user `alice`"):
         await live.call(
             "create_connection_profile",
             {"usernames": ["alice"], "profile_type": "autologin"},
@@ -213,7 +213,7 @@ async def test_a_download_link_is_saved_with_its_expiry_and_never_returned(
     assert "import-profile" not in (live.tmp_path / "audit.jsonl").read_text("utf-8")
     assert await live.profiles(SCRATCH) == []  # a link alone creates no profile
     with pytest.raises(
-        ToolError, match=r"at most 604800 seconds \(168 hours\) and 5 uses"
+        ToolError, match=r"maximum of `604800` seconds \(`168` hours\) and `5` uses"
     ):
         await live.call(
             "create_profile_download_link",

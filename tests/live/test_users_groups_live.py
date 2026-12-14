@@ -449,7 +449,7 @@ async def test_what_the_server_would_accept_and_the_tools_refuse(scratch) -> Non
     for tool, args in refused:
         with pytest.raises(ToolError):
             await scratch.call(tool, args)
-    with pytest.raises(ToolError, match="would use pam"):
+    with pytest.raises(ToolError, match=r"whereas `[^`]+` uses `pam`"):
         await scratch.call(
             "create_user",
             {

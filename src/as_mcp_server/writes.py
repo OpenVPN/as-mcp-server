@@ -79,8 +79,8 @@ NOTE_USERPROP_CACHE = (
     "The change is live (may take up to the user-property cache timeout)."
 )
 MSG_OLD_SERVER = (
-    "Action blocked: Writes need Access Server 3.1 or newer; this server reports "
-    "{version}."
+    "Action blocked: Write operations require OpenVPN Access Server 3.1 or later; "
+    "this server is running version `{version}`."
 )
 # Appended to the description of every tool that goes through run_write.
 RESULT_HELP = (
@@ -105,9 +105,9 @@ MSG_INTERRUPTED = (
     "before doing anything else."
 )
 MSG_NO_OWN_RECORD = (
-    "Action blocked: The state of the signed-in account ({name}) cannot be read, so "
-    "as-mcp-server cannot tell whether a change would lock it out. Nothing was "
-    "changed."
+    "Action blocked: The status of the signed-in account (`{name}`) cannot be read, "
+    "so `as-mcp-server` cannot verify whether this change would lock it out. No "
+    "changes were made."
 )
 
 
@@ -335,8 +335,8 @@ async def _read_record(
     shown = clean(name) or '""'
     if name == DEFAULT_RECORD:
         raise ToolError(
-            f"Action blocked: {DEFAULT_RECORD} is the server's default record, not a "
-            f"{kind}; as-mcp-server does not change it."
+            f"Action blocked: `{DEFAULT_RECORD}` is the server's default record, not a "
+            f"{kind}; `as-mcp-server` cannot modify it."
         )
     found = await _lookup(client, name, kind, members=members)
     if found is not None:
@@ -519,11 +519,11 @@ async def run_write[Item](
 
     # 1. The list itself.
     if not items:
-        raise ToolError("Action blocked: The list is empty; give at least one item.")
+        raise ToolError("Action blocked: The list is empty; specify at least one item.")
     if len(items) > MAX_ITEMS:
         raise ToolError(
-            f"Action blocked: {len(items)} items in one call; the limit is "
-            f"{MAX_ITEMS}. Nothing was changed."
+            f"Action blocked: `{len(items)}` items were provided in a single call; the "
+            f"maximum limit is `{MAX_ITEMS}`. No changes were made."
         )
     rows = [_Row(shown_name(op.target(item))) for item in items]
     if len(rows) > 1:
@@ -535,9 +535,9 @@ async def run_write[Item](
             raise run.refuse(
                 rows,
                 "failed",
-                f"Action blocked: {row.target} is in the list twice (as {seen[key]} "
-                f"and {row.target}; names are compared without letter case). Nothing "
-                "was changed.",
+                f"Action blocked: `{row.target}` is listed more than once (as "
+                f"`{seen[key]}` and `{row.target}`; name comparisons are "
+                "case-insensitive). No changes were made.",
             )
         seen[key] = row.target
 
@@ -565,8 +565,8 @@ async def run_write[Item](
                 row.plan = op.plan(item, row.before, own)
             except CannotCompute as exc:
                 raise ToolError(
-                    f"Action blocked: The result of this change for {row.target} "
-                    f"cannot be computed ({exc}). Nothing was changed."
+                    f"Action blocked: The effect of this change for `{row.target}` "
+                    f"cannot be evaluated ({exc}). No changes were made."
                 ) from exc
     except ToolError as exc:
         raise run.refuse(rows, "failed", str(exc)) from exc

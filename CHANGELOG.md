@@ -10,9 +10,10 @@ All notable changes to this project are documented here. The format follows
 Access Server 3.3.0 support, a notice after an upgrade, and one wording for refused actions.
 
 ### Added
-- Access Server 3.3.0 is tested: all tools verified, read and write. Access Server 3.3.0
-  adds policy sets (location, time and device conditions for a connection); as-mcp-server has
-  no tools for them, manage them in the Admin UI or with `sacli`.
+- Access Server 3.3.0 is tested: all tools verified, read and write. OpenVPN Access Server
+  3.3.0 introduces policy sets (location, time, and device conditions for a connection).
+  `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure them in the
+  Admin Web UI or using `sacli`.
 - A notice after the version changed. as-mcp-server keeps the last version it announced in
   `state.json` in the configuration directory (readable by its owner only; nothing in it
   leaves the machine). After an install, upgrade or downgrade the first successful tool
@@ -24,6 +25,8 @@ Access Server 3.3.0 support, a notice after an upgrade, and one wording for refu
 ### Changed
 - Every refused action starts with `Action blocked:` (before, some started with `Refused:`);
   in automatic approval mode with `Action blocked in automatic approval mode:`.
+- The refusal texts are reworded: names and values stand in backticks, and the texts say
+  "OpenVPN Access Server" in full.
 - Access list texts say "access control rule".
 - On 3.3.0 Access Server redacts the two `acme.internal` private keys of the support report
   itself; as-mcp-server still redacts them for older versions.

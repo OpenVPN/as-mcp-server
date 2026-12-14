@@ -23,22 +23,25 @@ MSG_WRITE_BUSY = (
     "again."
 )
 MSG_LATE_ANSWER = (
-    "Action blocked: The answer to the approval question of {tool} came more than 10 "
-    "minutes after the question, or does not belong to it. Nothing was changed. Call "
-    "{tool} again to be asked anew."
+    "Action blocked: The confirmation response for `{tool}` arrived more than 10 "
+    "minutes after the prompt, or does not match the request. No changes were made. "
+    "Call `{tool}` again to initiate a new confirmation prompt."
 )
 MSG_LOCKOUT = (
-    "Action blocked: This change would lock as-mcp-server out of its own admin account "
-    "({name}). Make it in the Admin UI if it is really intended."
+    "Action blocked: This change would lock `as-mcp-server` out of its own "
+    "administrator account (`{name}`). Apply this change in the Admin Web UI if "
+    "intended."
 )
 MSG_AUTO_LIMIT = (
-    "Action blocked in automatic approval mode: {reason}. Repeat it in an app that "
-    "shows the approval prompt, or in the Admin UI."
+    "Action blocked in automatic approval mode: {reason}. Retry the operation in an "
+    "application that supports confirmation prompts, or configure it in the Admin "
+    "Web UI."
 )
 MSG_RESTART_NEEDS_PROMPT = (
-    "Action blocked: A warm restart always needs the administrator's approval, and "
-    "your AI app cannot show an approval prompt. Nothing was restarted. Use an app "
-    "that supports MCP elicitation."
+    "Action blocked: A warm restart always requires administrator confirmation, and "
+    "your AI application does not support confirmation prompts. The server was not "
+    "restarted. Use an application that supports Model Context Protocol (MCP) "
+    "elicitation."
 )
 NOTE_RESTARTED = (
     "Access Server was restarted (warm). Connected VPN clients may have been "
@@ -56,16 +59,17 @@ NOTE_NODE_NOT_RESTARTED = (
     "is back."
 )
 MSG_NO_NODE_ANSWERS = (
-    "Action blocked: No node of this cluster answered, so nothing was restarted. Check "
-    "get_server_status and try again."
+    "Action blocked: No cluster node responded, so the server was not restarted. "
+    "Check `get_server_status` and try again."
 )
 WARN_FRESH_GROUP = (
     "group {group} was created after the last restart: {name} cannot connect "
     "until a warm restart (warm_restart)"
 )
 MSG_AUTO_FRESH_GROUP = (
-    "Action blocked in automatic approval mode: group {group} was created after the "
-    "last restart, and {name} could not connect. Run warm_restart first, then repeat."
+    "Action blocked in automatic approval mode: Group `{group}` was created after "
+    "the last server restart, which would prevent `{name}` from connecting. Run "
+    "`warm_restart` first, then retry the operation."
 )
 # Measured on 3.2.4 and 3.1.0: removed, moved or added, such a user gets an address
 # from the pool it had until a warm restart; an access list of the group alone does not.
@@ -90,8 +94,8 @@ WARN_OWN_MFA = (
 )
 MSG_UNTESTED = "Access Server {server} is not on the tested list of as-mcp-server {mcp}"
 MSG_USE_BLOCK = (
-    "Action blocked: Use block_user to block a user; it also disconnects the user's "
-    "sessions."
+    "Action blocked: Use `block_user` to block a user; this also disconnects the "
+    "user's active sessions."
 )
 MSG_NOT_DISCONNECTED = (
     "{name} is blocked but is not disconnected by this change; use "
@@ -209,12 +213,14 @@ MSG_GROUP_AND_REMOVE = (
 )
 MSG_IN_NO_GROUP = "Action blocked: `{name}` is not assigned to any group."
 MSG_NODE_NEEDED = (
-    "Action blocked: This Access Server is a cluster, so a session needs its node. "
-    "Copy daemon_id, client_id and node from get_active_vpn_connections."
+    "Action blocked: This OpenVPN Access Server deployment is a cluster, so "
+    "identifying a session requires specifying its node. Copy `daemon_id`, "
+    "`client_id`, and `node` from `get_active_vpn_connections`."
 )
 MSG_NO_SUCH_NODE = (
-    "Action blocked: {node} is not a node of this cluster. Copy the node from "
-    "get_active_vpn_connections; a server that is in no cluster has no nodes."
+    "Action blocked: `{node}` is not a node in this cluster. Copy the node "
+    "identifier from `get_active_vpn_connections`; a standalone server does not "
+    "have cluster nodes."
 )
 MSG_NODE_DOWN = (
     "Cluster node {node} did not answer, so a VPN session on it may still be "
@@ -241,30 +247,37 @@ NOTE_MFA_RESET = (
 )
 # Read mode only: an admin who asks for a change learns how to get the write tools.
 READ_ONLY_HINT = (
-    "This server runs in read-only mode: the tools that change OpenVPN Access Server "
-    "are turned off. When the administrator asks for a change, say that write mode is "
-    "turned on by setting `OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration of "
-    "this app and restarting the app. Do not try to make the change another way.\n"
+    "This server runs in read-only mode; the tools that modify OpenVPN Access Server "
+    "are disabled. When an administrator requests a configuration change, inform "
+    "them that write mode can be enabled by setting `OPENVPN_AS_WRITE_TOOLS=true` in "
+    "the Model Context Protocol (MCP) configuration for this application and then "
+    "restarting it. Do not attempt to apply the change through an alternative "
+    "method.\n"
 )
 # The notice after a version change (notice.py); placeholders filled in code.
 NOTICE_FIRST_RUN = (
-    "Notice from as-mcp-server: version {new} is running on this machine for the "
+    "Notice from `as-mcp-server`: Version `{new}` is running on this host for the "
     "first time."
 )
-NOTICE_UPDATED = "Notice from as-mcp-server: updated from version {old} to {new}."
-NOTICE_DOWNGRADE = (
-    "Notice from as-mcp-server: version {new} is running; this machine ran the "
-    "newer version {old} before."
+NOTICE_UPDATED = (
+    "Notice from `as-mcp-server`: Updated from version `{old}` to version `{new}`."
 )
-NOTICE_WHAT_IS_NEW = "What is new in {new}:"
+NOTICE_DOWNGRADE = (
+    "Notice from `as-mcp-server`: Version `{new}` is running; this host previously "
+    "ran the newer version `{old}`."
+)
+NOTICE_WHAT_IS_NEW = "What's new in version `{new}`:"
 NOTICE_DETAILS = (
     "Details: https://github.com/OpenVPN/as-mcp-server/blob/main/CHANGELOG.md"
 )
-NOTICE_TELL_ONCE = "Tell the administrator about this once."
+NOTICE_TELL_ONCE = "Inform the administrator about this once."
 NOTICE_HIGHLIGHTS: dict[str, tuple[str, ...]] = {
     "0.3.1": (
-        "OpenVPN Access Server 3.3.0 is supported.",
-        "Every refusal now starts with `Action blocked:`.",
-        "With write mode off, the agent explains how to turn it on.",
+        ("Added support for OpenVPN Access Server 3.3.0 in both read and write modes."),
+        (
+            "The text returned by the MCP server to the AI agent is better formatted "
+            "and easier to read."
+        ),
+        "When write mode is disabled, the agent now explains how to enable it.",
     ),
 }

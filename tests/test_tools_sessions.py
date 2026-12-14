@@ -263,7 +263,7 @@ async def test_the_own_account_is_the_one_signed_in_not_the_name_openvpn(
 ) -> None:
     server = FakeServer(tmp_path, user="alice")
     server.users[1] = record("alice", admin=own_value(True))
-    with pytest.raises(ToolError, match="lock as-mcp-server out"):
+    with pytest.raises(ToolError, match="lock `as-mcp-server` out"):
         await server.call("block_user", {"usernames": ["alice"]})
     result = await server.call("block_user", {"usernames": ["openvpn"]})
     assert result["items"][0]["outcome"] == "done" and server.denied("openvpn")
@@ -602,7 +602,7 @@ async def test_a_user_without_a_session_or_a_session_that_is_gone_refuses_the_ca
     server = FakeServer(tmp_path)
     with pytest.raises(ToolError) as refused:
         await server.call("disconnect_vpn_sessions", {"usernames": ["bob", "Bob"]})
-    assert "is in the list twice" in str(refused.value)
+    assert "is listed more than once" in str(refused.value)
     with pytest.raises(ToolError) as refused:
         await server.call("disconnect_vpn_sessions", {"usernames": ["bob", "carol"]})
     assert str(refused.value) == (
@@ -758,7 +758,7 @@ async def test_one_name_in_two_letter_cases_is_a_duplicate(
     tmp_path: Path, tool: str, args: dict
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="is in the list twice"):
+    with pytest.raises(ToolError, match="is listed more than once"):
         await server.call(tool, args)
     assert server.router.sent(*SET) == [] and server.sent(DISCONNECT) == []
 
@@ -801,7 +801,7 @@ async def test_byte_counters_of_a_session_are_not_a_change(tmp_path: Path) -> No
 async def test_more_than_100_sessions_are_refused(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     many = [{"daemon_id": "openvpn_1", "client_id": n} for n in range(101)]
-    with pytest.raises(ToolError, match="the limit is 100"):
+    with pytest.raises(ToolError, match="the maximum limit is `100`"):
         await server.call("disconnect_vpn_sessions", {"sessions": many})
     assert server.sent(DISCONNECT) == []
 
