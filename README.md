@@ -122,6 +122,11 @@ Both versions have the `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-
 with OpenCode 2 only: with OpenCode 1.19.6 it wrote `3.13` as a number and left out `enabled`,
 and OpenCode then refused its own file ("Expected string, got 3.13", "Missing key
 mcp.openvpn-as.enabled") and started no server. For 1.x write the entry by hand as above.
+`opencode --version` prints the version. On a clean macOS account the OpenCode installer gave
+1.19.6 and `opencode upgrade` stayed on 1.x; `opencode upgrade --major` moved it to 2.6.1.
+OpenCode 2 runs one background service on port 49374: a second user of the same computer
+gets "Managed service port 49374 on 127.0.0.1 is already in use" until they choose another
+port with `opencode service set port <port>`.
 OpenCode reads two files: `opencode.json` in a project folder, which applies only when
 OpenCode is started from that folder, and `~/.config/opencode/opencode.json`, which applies
 everywhere. With OpenCode 2.3.2 the command above wrote the project file. If the server is
@@ -142,7 +147,9 @@ variable, so put the server name first:
 
 In a configuration file the variables go into `env` next to `command` (Claude Desktop, Cursor,
 Gemini CLI, VS Code, Claude Code), into `environment` for OpenCode, and into a
-`[mcp_servers.openvpn-as.env]` table for Codex CLI:
+`[mcp_servers.openvpn-as.env]` table for Codex CLI. VS Code 1.151.0 did not read `envFile`
+(the server started without the variables), so write them into `env`; it also offers to
+move a project's `.vscode/mcp.json` to `.mcp.json` in the folder root:
 
     {
       "mcpServers": {
@@ -272,7 +279,7 @@ attention`) and the warnings follow at once, before `Total:`. As tested for this
 - Claude Code 2.1.325 shows only the first three lines ("... (+N more lines)") and has no
   key to open the rest.
 - Codex 0.169.0 shows as many lines as fit the height of the terminal window.
-- Claude Desktop 5.11492.5 and 18.19841.1 do not show the question at all, so they can
+- Claude Desktop 5.11492.5, 18.19841.1 and 19.9903.1 do not show the question at all, so they can
   write only with `OPENVPN_AS_APPROVAL=auto`. The same holds for OpenCode 1.19.6; OpenCode
   2.4.3 shows the question.
 - VS Code 1.149.0 shows the question as formatted text (Markdown), not as typed: a name
@@ -281,9 +288,11 @@ attention`) and the warnings follow at once, before `Total:`. As tested for this
   from the real one. Claude Code, Codex and OpenCode show the question as typed.
 
 Claude Desktop also stops waiting for a tool: version 5.11492.5 after about 80 seconds,
-version 18.19841.1 after about 140. `create_support_report` can take longer (the server waits
+version 18.19841.1 after about 140, version 19.28495.1 within about 190.
+`create_support_report` can take longer (the server waits
 up to 5 minutes for the report): the chat then shows an error or no result. With 5.11492.5 the
-report was still saved; with 18.19841.1 it was not. Look for the file in the output folder,
+report was still saved; with 18.19841.1 it was not, and with 19.28495.1 a report that took
+250 seconds was not saved either. Look for the file in the output folder,
 and ask for the report again if it is not there.
 
 **Claude Desktop.** Claude Desktop does not show the approval question, so with it the server
@@ -357,9 +366,14 @@ RADIUS sign-in and the case-sensitive option off, Access Server treats such name
 **Lists.** A tool that takes a list handles up to 100 items in one call with one approval.
 Every item is checked before anything is written; one bad item refuses the whole call. When
 you approve, every item is read again, and so are the values that users and groups
-inherit from the server and the account the server signs in with: if one of them changed
-on the server while the question was open, nothing is written and every item is
-`refused_changed`. After that the
+inherit from the server and the account the server signs in with. What happens when one of
+them changed on the server while the question was open depends on the app. With an app that
+speaks the MCP protocol of 2026-07-28 nothing is written and every item is
+`refused_changed`. With an app on the older protocol the inherited values and that account
+are compared first, then the items one by one, in order, just before each is written: if the
+inherited values, the account or the first item changed, nothing is written and every item is
+`refused_changed`; if a later item changed, the items before it are already written, that
+item is `refused_changed` and the rest is not attempted. After that the
 items are written in order; at the first item that is not done the rest is not attempted.
 Items written before it stay written: nothing is rolled back. The
 result says per item: `done`, `partial` (some steps done; `detail` says which and what to do

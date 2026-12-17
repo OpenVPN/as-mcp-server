@@ -11,7 +11,7 @@ Instructions for any AI coding agent (Claude Code, Codex, Cursor, VS Code, OpenC
 - `make test` / `make lint` / `make fmt`
 - `make live` - tests against the Docker dev stand (`dev/README.md`), needs `dev/.local/*.env`
 - `make release-build` - sdist + wheel as published (dependencies pinned to `uv.lock`, `pyproject.toml` restored)
-- `make stand-up` / `make stand-down` - start/stop the dev stand (two Access Servers and FreeRADIUS)
+- `make stand-up` / `make stand-down` - start/stop the dev stand (three Access Servers, FreeRADIUS and two probe hosts)
 - `uv run python dev/evals.py` - ask a real agent the eval questions on the stand; run it after changing the server instructions or a tool description (`dev/README.md`); `--approval auto` and `--approval prompt` are the two write-mode passes
 - `uv run as-mcp-server --version|setup|check` - the CLI
 

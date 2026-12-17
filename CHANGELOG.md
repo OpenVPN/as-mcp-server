@@ -27,7 +27,8 @@ Access Server 3.3.0 support, a notice after an upgrade, and one wording for refu
   in automatic approval mode with `Action blocked in automatic approval mode:`.
 - The refusal texts are reworded: names and values stand in backticks, and the texts say
   "OpenVPN Access Server" in full.
-- Access list texts say "access control rule".
+- The refusal texts about an access list say "access control rule". The approval question,
+  the tool descriptions and the README still say "access list".
 - On 3.3.0 Access Server redacts the two `acme.internal` private keys of the support report
   itself; as-mcp-server still redacts them for older versions.
 
