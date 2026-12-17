@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.3.1] - Unreleased
+## [0.3.1] - 2026-12-18
 
 Access Server 3.3.0 support, a notice after an upgrade, and one wording for refused actions.
 
