@@ -622,7 +622,7 @@ On a server that is in no cluster nothing changes.
 
 OpenVPN Access Server 3.3.0 introduces policy sets (location, time, and device conditions for a
 connection). `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure
-them in the Admin Web UI or using `sacli`.
+them in the Admin UI or using `sacli`.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a
 matching `as-mcp-server` release. Please open an issue with the server version if a tool

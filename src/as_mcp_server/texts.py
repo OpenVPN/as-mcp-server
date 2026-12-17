@@ -29,13 +29,13 @@ MSG_LATE_ANSWER = (
 )
 MSG_LOCKOUT = (
     "Action blocked: This change would lock `as-mcp-server` out of its own "
-    "administrator account (`{name}`). Apply this change in the Admin Web UI if "
+    "administrator account (`{name}`). Apply this change in the Admin UI if "
     "intended."
 )
 MSG_AUTO_LIMIT = (
     "Action blocked in automatic approval mode: {reason}. Retry the operation in an "
     "application that supports confirmation prompts, or configure it in the Admin "
-    "Web UI."
+    "UI."
 )
 MSG_RESTART_NEEDS_PROMPT = (
     "Action blocked: A warm restart always requires administrator confirmation, and "

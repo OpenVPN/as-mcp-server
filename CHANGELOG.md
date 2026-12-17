@@ -13,7 +13,7 @@ Access Server 3.3.0 support, a notice after an upgrade, and one wording for refu
 - Access Server 3.3.0 is tested: all tools verified, read and write. OpenVPN Access Server
   3.3.0 introduces policy sets (location, time, and device conditions for a connection).
   `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure them in the
-  Admin Web UI or using `sacli`.
+  Admin UI or using `sacli`.
 - A notice after the version changed. as-mcp-server keeps the last version it announced in
   `state.json` in the configuration directory (readable by its owner only; nothing in it
   leaves the machine). After an install, upgrade or downgrade the first successful tool

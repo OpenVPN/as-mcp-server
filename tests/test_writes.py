@@ -1086,13 +1086,13 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
     )
     assert texts.MSG_LOCKOUT == (
         "Action blocked: This change would lock `as-mcp-server` out of its own "
-        "administrator account (`{name}`). Apply this change in the Admin Web UI if "
+        "administrator account (`{name}`). Apply this change in the Admin UI if "
         "intended."
     )
     assert texts.MSG_AUTO_LIMIT == (
         "Action blocked in automatic approval mode: {reason}. Retry the operation in "
         "an application that supports confirmation prompts, or configure it in the "
-        "Admin Web UI."
+        "Admin UI."
     )
     assert texts.MSG_USE_BLOCK == (
         "Action blocked: Use `block_user` to block a user; this also disconnects the "
