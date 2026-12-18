@@ -12,7 +12,7 @@ from as_mcp_server import __version__
 from as_mcp_server.texts import MSG_UNTESTED, MSG_UNTESTED_REFUSED
 
 MINIMUM_VERSION = (3, 1)
-TESTED_MINORS = frozenset({(3, 1), (3, 2)})
+TESTED_MINORS = frozenset({(3, 1), (3, 2), (3, 3)})
 
 VersionStatus = Literal["tested", "untested", "unsupported"]
 

@@ -289,7 +289,7 @@ async def test_a_deny_entry_says_that_the_admin_ui_does_not_show_it(
     tmp_path: Path,
 ) -> None:
     """The Admin UI of 3.1.0 and 3.2.4 lists only entries with accept=true
-    (checked in the UI code); Iulian, 1 Dec 2026: keep deny, say so."""
+    (checked in the UI code); product decision of 1 Dec 2026: keep deny, say so."""
     server = FakeServer(tmp_path, lists=[WIDE])
     seen: list[str] = []
     result = await server.call({"owner": "alice", "add": [DENY_HOST]}, seen=seen)
@@ -321,10 +321,10 @@ async def test_automatic_mode_refuses_every_access_list_change(tmp_path: Path) -
 
 
 async def test_an_untested_minor_is_refused(tmp_path: Path) -> None:
-    server = FakeServer(tmp_path, version="3.3.0", lists=[WIDE])
+    server = FakeServer(tmp_path, version="3.4.0", lists=[WIDE])
     with pytest.raises(ToolError) as refused:
         await server.call({"owner": "alice", "add": [DENY_HOST]})
-    assert str(refused.value) == untested_refusal("3.3.0")
+    assert str(refused.value) == untested_refusal("3.4.0")
     assert server.sent(LIST) == [] and server.sent(SET) == []
 
 

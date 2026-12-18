@@ -16,7 +16,7 @@ Copyright (c) 2026 OpenVPN Inc. Licensed under the MIT License, see `LICENSE`.
 
 ## Requirements
 
-- OpenVPN Access Server **3.1 or newer** (Web API v0.2). Tested on 3.1.0 and 3.2.4.
+- OpenVPN Access Server **3.1 or newer** (Web API v0.2). Tested on 3.1.0, 3.2.4 and 3.3.0.
 - An **admin** account on that server. Use a dedicated one for the agent.
 - [uv](https://docs.astral.sh/uv/) on your machine. It downloads Python if needed; nothing
   else has to be installed.
@@ -44,8 +44,10 @@ them yourself.
    secret in this configuration.
 4. Ask the agent something: "Is my VPN healthy?" It will call `get_status_overview`.
 
-Pin a version if you want upgrades to be explicit: `uvx --python 3.13 as-mcp-server@0.3.0`. `uvx` keeps
-using the version it first cached until you pass `@latest` or run `uv cache clean`.
+A new release arrives by itself the next time your app starts the server (uv may reuse a cached
+answer about the newest version for a few minutes). The first tool result after an upgrade carries a
+one-time notice from as-mcp-server that says what is new. Pin a version if you want upgrades to be
+explicit: `uvx --python 3.13 as-mcp-server@0.3.1`.
 
 Every command names the Python version (`--python 3.13`); uv downloads that Python itself if
 it is missing. Without the flag uv picks the newest Python it can find, and a release keeps
@@ -120,6 +122,11 @@ Both versions have the `opencode mcp add openvpn-as -- uvx --python 3.13 as-mcp-
 with OpenCode 2 only: with OpenCode 1.19.6 it wrote `3.13` as a number and left out `enabled`,
 and OpenCode then refused its own file ("Expected string, got 3.13", "Missing key
 mcp.openvpn-as.enabled") and started no server. For 1.x write the entry by hand as above.
+`opencode --version` prints the version. On a clean macOS account the OpenCode installer gave
+1.19.6 and `opencode upgrade` stayed on 1.x; `opencode upgrade --major` moved it to 2.6.1.
+OpenCode 2 runs one background service on port 49374: a second user of the same computer
+gets "Managed service port 49374 on 127.0.0.1 is already in use" until they choose another
+port with `opencode service set port <port>`.
 OpenCode reads two files: `opencode.json` in a project folder, which applies only when
 OpenCode is started from that folder, and `~/.config/opencode/opencode.json`, which applies
 everywhere. With OpenCode 2.3.2 the command above wrote the project file. If the server is
@@ -140,7 +147,9 @@ variable, so put the server name first:
 
 In a configuration file the variables go into `env` next to `command` (Claude Desktop, Cursor,
 Gemini CLI, VS Code, Claude Code), into `environment` for OpenCode, and into a
-`[mcp_servers.openvpn-as.env]` table for Codex CLI:
+`[mcp_servers.openvpn-as.env]` table for Codex CLI. VS Code 1.151.0 did not read `envFile`
+(the server started without the variables), so write them into `env`; it also offers to
+move a project's `.vscode/mcp.json` to `.mcp.json` in the folder root:
 
     {
       "mcpServers": {
@@ -234,6 +243,8 @@ How to switch it on, for Claude Code:
 
 (or add `"OPENVPN_AS_WRITE_TOOLS": "true"` to the `env` block of your agent's MCP configuration).
 `uvx --python 3.13 as-mcp-server check` and the `connection_info` tool show whether write mode is on.
+With write mode off, the instructions the server gives the agent say that changes need
+`OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration and a restart of the app, so the agent can tell you.
 
 **Approval.** Before anything is written, the server shows you what will change (the server,
 the action, every target with `field: before -> after`, and the side effects) and asks for a
@@ -250,8 +261,8 @@ does not suggest `OPENVPN_AS_APPROVAL=auto`: it says "Setting `OPENVPN_AS_APPROV
 not bypass this requirement", gives the reason, and points to an app that supports approval
 prompts, or to the Admin UI.
 With an app that speaks the MCP protocol of 2026-07-28 a question stays open for 10 minutes.
-A later answer is refused ("... came more than 10 minutes after the question, or does not
-belong to it. Nothing was changed. ..."), nothing changes and the audit log gets a
+A later answer is refused ("... arrived more than 10 minutes after the prompt, or does not
+match the request. No changes were made. ..."), nothing changes and the audit log gets a
 `refused_no_approval` line with the name of the tool and no arguments; ask for the change
 again.
 
@@ -268,7 +279,7 @@ attention`) and the warnings follow at once, before `Total:`. As tested for this
 - Claude Code 2.1.325 shows only the first three lines ("... (+N more lines)") and has no
   key to open the rest.
 - Codex 0.169.0 shows as many lines as fit the height of the terminal window.
-- Claude Desktop 5.11492.5 and 18.19841.1 do not show the question at all, so they can
+- Claude Desktop 5.11492.5, 18.19841.1 and 19.9903.1 do not show the question at all, so they can
   write only with `OPENVPN_AS_APPROVAL=auto`. The same holds for OpenCode 1.19.6; OpenCode
   2.4.3 shows the question.
 - VS Code 1.149.0 shows the question as formatted text (Markdown), not as typed: a name
@@ -277,9 +288,11 @@ attention`) and the warnings follow at once, before `Total:`. As tested for this
   from the real one. Claude Code, Codex and OpenCode show the question as typed.
 
 Claude Desktop also stops waiting for a tool: version 5.11492.5 after about 80 seconds,
-version 18.19841.1 after about 140. `create_support_report` can take longer (the server waits
+version 18.19841.1 after about 140, version 19.28495.1 within about 190.
+`create_support_report` can take longer (the server waits
 up to 5 minutes for the report): the chat then shows an error or no result. With 5.11492.5 the
-report was still saved; with 18.19841.1 it was not. Look for the file in the output folder,
+report was still saved; with 18.19841.1 it was not, and with 19.28495.1 a report that took
+250 seconds was not saved either. Look for the file in the output folder,
 and ask for the report again if it is not there.
 
 **Claude Desktop.** Claude Desktop does not show the approval question, so with it the server
@@ -353,9 +366,14 @@ RADIUS sign-in and the case-sensitive option off, Access Server treats such name
 **Lists.** A tool that takes a list handles up to 100 items in one call with one approval.
 Every item is checked before anything is written; one bad item refuses the whole call. When
 you approve, every item is read again, and so are the values that users and groups
-inherit from the server and the account the server signs in with: if one of them changed
-on the server while the question was open, nothing is written and every item is
-`refused_changed`. After that the
+inherit from the server and the account the server signs in with. What happens when one of
+them changed on the server while the question was open depends on the app. With an app that
+speaks the MCP protocol of 2026-07-28 nothing is written and every item is
+`refused_changed`. With an app on the older protocol the inherited values and that account
+are compared first, then the items one by one, in order, just before each is written: if the
+inherited values, the account or the first item changed, nothing is written and every item is
+`refused_changed`; if a later item changed, the items before it are already written, that
+item is `refused_changed` and the rest is not attempted. After that the
 items are written in order; at the first item that is not done the rest is not attempted.
 Items written before it stay written: nothing is rolled back. The
 result says per item: `done`, `partial` (some steps done; `detail` says which and what to do
@@ -378,8 +396,9 @@ A profile file is named `<date>-<time>-profile-userlocked-<user>.ovpn` or
 `<date>-<time>-profile-autologin-<user>.ovpn`, and a download link file carries the same
 two words, so the name tells the kind of profile.
 The support report is saved as Access Server returns it, with one change: a private key that
-Access Server leaves in it (seen up to 3.2.4 for the two `acme.internal` keys of a server
-with a Let's Encrypt certificate) is replaced with `[redacted by as-mcp-server]`.
+Access Server leaves in it (the two `acme.internal` keys of a server with a Let's Encrypt
+certificate; Access Server 3.3.0 redacts them itself, older versions do not) is replaced with
+`[redacted by as-mcp-server]`.
 A `~` at the start of `OPENVPN_AS_OUTPUT_DIR` is your home folder. Give a full path: a relative
 one is taken from the working directory of the server process, which your AI app chooses. A
 folder that exists already keeps its permissions; only the files are made private.
@@ -425,8 +444,9 @@ answers the real address and opens nothing; `deny` refuses the name on 3.2 and a
 real address on 3.1, but never blocks the address itself: an access list that allows it still
 lets the traffic through. To block an address, change the access list. Of two rule sets of
 one owner, and of two rules in one rule set, the lower position applies first. Access Server
-does not list a rule set without an owner, so taking a rule set away from its last owner is
-refused; delete it instead. All of this was measured on 3.1.0 and 3.2.4.
+up to 3.2.4 does not list a rule set without an owner, and 3.3.0 lists it. Either way a new rule set
+needs an owner, and taking a rule set away from its last owner is refused; delete it instead.
+All of this was measured on 3.1.0 and 3.2.4 and holds on 3.3.0, apart from the listing.
 
 The Admin UI of 3.1.0 and 3.2.4 does not show deny entries of access lists, nor domain rules of
 type `subdomain` or with the action `deny` or `bypass` (checked in its code). It does not delete
@@ -434,7 +454,8 @@ them either, and `sacli` shows them. When a change writes such an entry, the app
 and the result say so: "The OpenVPN Access Server Admin UI does not display this entry, but you
 can view it using the `sacli` command-line tool."
 
-**Access Server versions.** Write mode is tested on Access Server 3.1 and 3.2. On a newer
+**Access Server versions.** Write mode is tested on Access Server 3.1.0, 3.2.4 and 3.3.0;
+every 3.1.x, 3.2.x and 3.3.x release counts as tested. On a newer
 version every approval text and result carries a warning that the version is not on the
 tested list; below 3.1, or when the version cannot be read, writes are refused.
 
@@ -474,7 +495,7 @@ Known limits of this release:
 | `OPENVPN_AS_INSECURE` | `false` | `true` disables TLS verification. Loud: a warning is logged and `connection_info` reports it. Test servers only. |
 | `OPENVPN_AS_TIMEOUT` | `30` | request timeout in seconds |
 | `OPENVPN_AS_LOG_LEVEL` | `WARNING` | `DEBUG`, `INFO`, `WARNING`, `ERROR`; logs go to stderr and never contain secrets |
-| `OPENVPN_AS_CONFIG_DIR` | `~/.config/as-mcp-server` | where `profiles.toml` and `audit.jsonl` live |
+| `OPENVPN_AS_CONFIG_DIR` | `~/.config/as-mcp-server` | where `profiles.toml`, `audit.jsonl` and `state.json` live |
 | `OPENVPN_AS_WRITE_TOOLS` | `false` | `true` registers the tools that change the server ([Write mode](#write-mode)) |
 | `OPENVPN_AS_APPROVAL` | `prompt` | `prompt`: ask before every change. `auto`: do not ask (with the limits listed under Write mode) |
 | `OPENVPN_AS_OUTPUT_DIR` | `<config dir>/output` | folder for profiles, download links, generated passwords and support reports |
@@ -483,6 +504,12 @@ Reserved for later releases, not implemented yet: `OPENVPN_AS_PROFILE`, `OPENVPN
 `OPENVPN_AS_EXTRA_HEADERS`.
 
 Remove stored credentials with `uvx --python 3.13 as-mcp-server setup --clear`.
+
+`state.json` in the configuration directory holds the last version of as-mcp-server that was
+announced on this machine. Only you can read it, and nothing in it leaves the machine. After an
+install, upgrade or downgrade, the first successful tool result carries a one-time notice from
+as-mcp-server with what is new and a link to the changelog. If you delete the file, the notice
+appears once more.
 
 ## Logs and debugging
 
@@ -602,9 +629,14 @@ On a server that is in no cluster nothing changes.
 
 | Access Server | Result |
 | --- | --- |
+| 3.3.0 | all tools verified, read and write |
 | 3.2.4 | all tools verified, read and write |
 | 3.1.0 | all tools verified, read and write |
 | 3.0.x | not supported (Web API v0.1) |
+
+OpenVPN Access Server 3.3.0 introduces policy sets (location, time, and device conditions for a
+connection). `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure
+them in the Admin UI or using `sacli`.
 
 The Web API is declared unstable by OpenVPN; an Access Server upgrade that changes it needs a
 matching `as-mcp-server` release. Please open an issue with the server version if a tool
@@ -620,7 +652,7 @@ resets, access lists and domain rules. Later releases may add server settings. T
 
     make install      # uv sync
     make check        # ruff + pytest (no network)
-    make stand-up     # two real Access Servers and FreeRADIUS in Docker, see dev/README.md
+    make stand-up     # three real Access Servers and FreeRADIUS in Docker, see dev/README.md
     make live         # tests against them
     make release-build  # the package as published: dependency versions pinned to uv.lock
 

@@ -24,6 +24,14 @@ MFAAUTH = ("POST", "/api/auth/login/mfaauth")
 RENEW = ("POST", "/api/auth/token/renew")
 
 
+@pytest.fixture(autouse=True)
+def no_version_notice(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    """The first result of a server carries the version notice; only its own tests
+    want it."""
+    if request.module.__name__ != "tests.test_notice":
+        monkeypatch.setattr("as_mcp_server.notice.VersionNotice.enabled", False)
+
+
 @pytest.fixture
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Drop every OPENVPN_AS_* variable so a developer's shell cannot decide a test."""

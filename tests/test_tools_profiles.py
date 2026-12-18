@@ -304,7 +304,7 @@ async def test_an_autologin_profile_is_refused_in_auto_mode_also_for_a_user_with
 ) -> None:
     server = FakeServer(tmp_path, mode="auto")
     assert server.users[1]["autologin"]["value"] is True  # alice
-    with pytest.raises(ToolError, match="Refused in automatic approval mode"):
+    with pytest.raises(ToolError, match="Action blocked in automatic approval mode"):
         await server.call(
             "create_connection_profile",
             {"usernames": ["alice"], "profile_type": "autologin"},
@@ -325,8 +325,9 @@ async def test_autologin_for_a_user_without_the_autologin_right_is_refused_befor
     with pytest.raises(ToolError) as refused:
         await server.call(tool, {"usernames": ["bob"], "profile_type": "autologin"})
     assert str(refused.value) == (
-        "Refused: autologin is off for user bob, and Access Server gives no "
-        "autologin profile to such a user. Nothing was changed."
+        "Action blocked: Autologin is disabled for user `bob`, and OpenVPN Access "
+        "Server does not issue autologin profiles when autologin is disabled. No "
+        "changes were made."
     )
     assert server.sent(CREATE) == [] and server.sent(TOKEN_URL) == []
 
@@ -408,7 +409,7 @@ async def test_no_link_is_created_when_it_could_not_be_saved(tmp_path: Path) -> 
 async def test_one_user_in_two_letter_cases_is_a_duplicate(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
     for tool in ("create_connection_profile", "create_profile_download_link"):
-        with pytest.raises(ToolError, match="is in the list twice"):
+        with pytest.raises(ToolError, match="is listed more than once"):
             await server.call(tool, {"usernames": ["alice", "ALICE"]})
     assert server.sent(CREATE) == [] and server.sent(TOKEN_URL) == []
 
@@ -435,7 +436,7 @@ async def test_users_that_differ_only_in_letter_case_are_one_duplicate(
     tmp_path: Path,
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="is in the list twice"):
+    with pytest.raises(ToolError, match="is listed more than once"):
         await server.call("create_connection_profile", {"usernames": ["bob", "Bob"]})
     assert server.sent(CREATE) == []
 
@@ -609,9 +610,9 @@ async def test_a_link_above_the_hard_limit_is_refused(
         )
     article = "an" if kind == "autologin" else "a"
     assert str(refused.value) == (
-        f"Refused: {article} {kind} link may be valid for at most {hours * 3600} "
-        f"seconds ({hours} hours) and 5 uses; this call asked for {lifetime} "
-        f"seconds and {usages} use(s). Nothing was created."
+        f"Action blocked: {article} `{kind}` link can be valid for a maximum of "
+        f"`{hours * 3600}` seconds (`{hours}` hours) and `5` uses; this request "
+        f"specified `{lifetime}` seconds and `{usages}` use(s). No link was created."
     )
     assert server.sent(TOKEN_URL) == []
 
@@ -802,9 +803,14 @@ async def test_a_repeated_serial_and_more_than_100_serials_are_refused(
     tmp_path: Path,
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="20 is in the list twice"):
+    with pytest.raises(ToolError, match="`20` is listed more than once"):
         await server.call("delete_connection_profiles", {"serials": ["20", "20"]})
-    with pytest.raises(ToolError, match=r"101 serials in one call; the limit is 100"):
+    with pytest.raises(
+        ToolError,
+        match=(
+            "`101` serials were provided in a single call; the maximum limit is `100`"
+        ),
+    ):
         await server.call(
             "delete_connection_profiles", {"serials": [str(n) for n in range(101)]}
         )

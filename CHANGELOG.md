@@ -5,6 +5,47 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
+Access Server 3.3.0 support, a notice after an upgrade, and one wording for refused actions.
+
+### Added
+- Access Server 3.3.0 is tested: all tools verified, read and write. OpenVPN Access Server
+  3.3.0 introduces policy sets (location, time, and device conditions for a connection).
+  `as-mcp-server` 0.3.1 does not include tools for managing policy sets; configure them in the
+  Admin UI or using `sacli`.
+- A notice after the version changed. as-mcp-server keeps the last version it announced in
+  `state.json` in the configuration directory (readable by its owner only; nothing in it
+  leaves the machine). After an install, upgrade or downgrade the first successful tool
+  result carries a one-time notice from as-mcp-server with what is new and a link to the
+  changelog. Deleting the file only makes the notice appear again.
+- With write mode off, the instructions the server gives the agent say that changes need
+  `OPENVPN_AS_WRITE_TOOLS=true` in the MCP configuration and a restart of the app.
+
+### Changed
+- Every refused action starts with `Action blocked:` (before, some started with `Refused:`);
+  in automatic approval mode with `Action blocked in automatic approval mode:`.
+- The refusal texts are reworded: names and values stand in backticks, and the texts say
+  "OpenVPN Access Server" in full.
+- The refusal texts about an access list say "access control rule". The approval question,
+  the tool descriptions and the README still say "access list".
+- On 3.3.0 Access Server redacts the two `acme.internal` private keys of the support report
+  itself; as-mcp-server still redacts them for older versions.
+
+### Fixed
+- A rule set without an owner is shown correctly on Access Server 3.3.0, which lists it (older
+  versions do not). Before, the delete question showed "None (user) at position None". A new
+  rule set still needs an owner, and a rule set is still not taken from its last owner.
+- README said that `uvx` keeps using the version it first cached. Measured with uv 0.11.15:
+  the next start after a new release runs the new release. The text now says so.
+
+### Development
+- The dev stand has three servers: `as-latest` is 3.3.0 (built from the packages by
+  `dev/as-3-3-0/Dockerfile`), `as-3-2-4` is 3.2.4 (port 947) with the start script of the 3.2.3
+  image, because a fresh server from the unchanged 3.2.4 image loses its two VPN connections
+  within two minutes, and `as-3-1-0` is 3.1.0. The cluster nodes run 3.3.0 and wait for their
+  database. Live tests run on all three by default; `OPENVPN_AS_LIVE_STANDS` picks a subset.
+
 ## [0.3.0] - 2026-12-10
 
 The first release with write mode: an administrator can let the agent change users, groups,

@@ -144,8 +144,9 @@ def _refuse_without_autologin(name: str, before: dict[str, Any]) -> None:
     generate profile"; say why instead."""
     if before.get("autologin") is not True:
         raise ToolError(
-            f"Refused: autologin is off for user {clean(name)}, and Access Server "
-            "gives no autologin profile to such a user. Nothing was changed."
+            f"Action blocked: Autologin is disabled for user `{clean(name)}`, and "
+            "OpenVPN Access Server does not issue autologin profiles when autologin "
+            "is disabled. No changes were made."
         )
 
 
@@ -296,10 +297,10 @@ class _CreateLink(_UserOp):
         max_usages, max_lifetime = LINK_LIMITS[kind]
         if self.lifetime > max_lifetime or self.usages > max_usages:
             raise ToolError(
-                f"Refused: {_article(kind)} {kind} link may be valid for at most "
-                f"{max_lifetime} seconds ({max_lifetime // 3600} hours) and "
-                f"{max_usages} uses; this call asked for {self.lifetime} seconds "
-                f"and {self.usages} use(s). Nothing was created."
+                f"Action blocked: {_article(kind)} `{kind}` link can be valid for a "
+                f"maximum of `{max_lifetime}` seconds (`{max_lifetime // 3600}` hours) "
+                f"and `{max_usages}` uses; this request specified `{self.lifetime}` "
+                f"seconds and `{self.usages}` use(s). No link was created."
             )
         # The lifetime starts when the link is created, after the approval.
         terms = f"valid until about {self._valid_until()}, {self.usages} use(s)"
@@ -490,8 +491,8 @@ def _check_comment(comment: str | None) -> None:
         return
     if len(comment) > MAX_COMMENT or not comment.isprintable():
         raise ToolError(
-            f"Refused: a comment is at most {MAX_COMMENT} printable characters on "
-            "one line."
+            f"Action blocked: A comment must not exceed `{MAX_COMMENT}` printable "
+            "characters on a single line."
         )
 
 
@@ -503,20 +504,21 @@ def _delete_target(serials: list[str] | None, username: str | None) -> _Target:
     assert serials is not None
     if len(serials) > MAX_ITEMS:
         raise ToolError(
-            f"Refused: {len(serials)} serials in one call; the limit is "
-            f"{MAX_ITEMS}. Nothing was changed."
+            f"Action blocked: `{len(serials)}` serials were provided in a single call; "
+            f"the maximum limit is `{MAX_ITEMS}`. No changes were made."
         )
     seen: set[str] = set()
     for serial in serials:
         if not isinstance(serial, str) or not _SERIAL.fullmatch(serial):
             raise ToolError(
-                f"Refused: {clean(serial, 40) or '(empty)'} is not a profile "
-                "serial. A serial is a string of digits; copy it exactly from "
-                "list_connection_profiles."
+                f"Action blocked: `{clean(serial, 40) or '(empty)'}` is not a valid "
+                "profile serial. A serial is a numeric string; copy it exactly from "
+                "`list_connection_profiles`."
             )
         if serial in seen:
             raise ToolError(
-                f"Refused: {serial} is in the list twice. Nothing was changed."
+                f"Action blocked: `{serial}` is listed more than once. No changes were "
+                "made."
             )
         seen.add(serial)
     return _Target(serials=tuple(serials))

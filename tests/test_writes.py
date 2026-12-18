@@ -129,7 +129,7 @@ class FakeOp:
         if item.get("broken"):
             raise CannotCompute("the record has no readable deny")
         if item.get("invalid"):
-            raise ToolError(f"Refused: {item['name']} cannot take that value.")
+            raise ToolError(f"Action blocked: {item['name']} cannot take that value.")
         effects: tuple[Effect, ...] = ()
         if "user_after" in item:
             start = SAFE if item["name"].casefold() == own.name.casefold() else PLAIN
@@ -439,7 +439,7 @@ async def test_a_broken_read_is_refused_in_every_mode(tmp_path: Path) -> None:
         stand = Stand(tmp_path / mode, mode=mode)
         with pytest.raises(ToolError) as refused:
             await stand.call(to(2, "a", broken=True))
-        assert "cannot be computed (the record has no readable deny)" in str(
+        assert "cannot be evaluated (the record has no readable deny)" in str(
             refused.value
         )
         assert stand.op.applied == []
@@ -601,11 +601,14 @@ async def test_a_byte_counter_change_is_not_a_change(tmp_path: Path) -> None:
 async def test_more_than_100_items_and_duplicates_are_refused(tmp_path: Path) -> None:
     stand = Stand(tmp_path)
     many = to(2, *(f"n{i}" for i in range(MAX_ITEMS + 1)))
-    with pytest.raises(ToolError, match="101 items in one call; the limit is 100"):
+    with pytest.raises(
+        ToolError,
+        match="`101` items were provided in a single call; the maximum limit is `100`",
+    ):
         await stand.call(many)
-    with pytest.raises(ToolError, match="b is in the list twice"):
+    with pytest.raises(ToolError, match="`b` is listed more than once"):
         await stand.call([*to(2, "a"), *to(2, "B"), *to(2, "b")])
-    with pytest.raises(ToolError, match="the list is empty"):
+    with pytest.raises(ToolError, match="The list is empty"):
         await stand.call([])
     assert stand.op.events == []  # refused before any read
     assert stand.router.requests == []  # and before any request
@@ -629,7 +632,9 @@ async def test_an_unsupported_server_version_refuses_writes(
     tmp_path: Path, version: str
 ) -> None:
     stand = Stand(tmp_path, version=version)
-    with pytest.raises(ToolError, match=r"writes need Access Server 3\.1 or newer"):
+    with pytest.raises(
+        ToolError, match=r"Write operations require OpenVPN Access Server 3\.1 or later"
+    ):
         await stand.call(to(2, "a"))
     assert stand.op.events == []
     assert [line["outcome"] for line in stand.audit()] == ["failed"]
@@ -638,27 +643,27 @@ async def test_an_unsupported_server_version_refuses_writes(
 async def test_an_untested_server_version_warns_in_preview_result_and_audit(
     tmp_path: Path,
 ) -> None:
-    stand = Stand(tmp_path, version="3.3.0")
+    stand = Stand(tmp_path, version="3.4.0")
     seen: list[str] = []
     result = await stand.call(to(2, "a"), seen=seen)
-    warning = next(note for note in result["notes"] if "3.3" in note)
+    warning = next(note for note in result["notes"] if "3.4" in note)
     assert "not on the tested list" in warning
     assert seen[0].endswith(f"\n\nWarning: {warning}")
     assert outcomes(result) == ["done"]
     (line,) = stand.audit()
-    assert line["version_tested"] is False and line["server_version"] == "3.3.0"
+    assert line["version_tested"] is False and line["server_version"] == "3.4.0"
 
 
 @pytest.mark.parametrize("mode", ["prompt", "auto"])
-async def test_an_op_that_refuses_untested_minors_writes_nothing_on_3_3(
+async def test_an_op_that_refuses_untested_minors_writes_nothing_on_3_4(
     tmp_path: Path, mode: str
 ) -> None:
-    stand = Stand(tmp_path, mode=mode, version="3.3.0")
+    stand = Stand(tmp_path, mode=mode, version="3.4.0")
     stand.op.refuse_untested = True
     seen: list[str] = []
     with pytest.raises(ToolError) as refused:
         await stand.call(to(2, "a"), seen=seen)
-    assert str(refused.value) == untested_refusal("3.3.0")
+    assert str(refused.value) == untested_refusal("3.4.0")
     assert seen == [] and stand.op.events == []
     (line,) = stand.audit()
     assert line["outcome"] == "failed" and line["version_tested"] is False
@@ -846,7 +851,7 @@ async def test_a_signed_in_account_without_a_user_record_refuses_every_write(
     stand = Stand(tmp_path, mode=mode, users=[record("somebody-else")])
     with pytest.raises(ToolError) as refused:
         await stand.call(to(2, "a"))
-    assert "the state of the signed-in account (openvpn) cannot be read" in str(
+    assert "The status of the signed-in account (`openvpn`) cannot be read" in str(
         refused.value
     )
     assert stand.op.events == []
@@ -929,9 +934,9 @@ async def test_read_user_and_read_group_find_exact_names_only(tmp_path: Path) ->
         await read_user(client, "staff")
     with pytest.raises(ToolError, match="alice is a user, not a group"):
         await read_group(client, "alice")
-    with pytest.raises(ToolError, match="__DEFAULT__ is the server's default record"):
+    with pytest.raises(ToolError, match="`__DEFAULT__` is the server's default record"):
         await read_user(client, "__DEFAULT__")
-    with pytest.raises(ToolError, match="__DEFAULT__ is the server's default record"):
+    with pytest.raises(ToolError, match="`__DEFAULT__` is the server's default record"):
         await read_group(client, "__DEFAULT__")
     with pytest.raises(ToolError, match="no user named a b on this"):
         await read_user(client, "a\nb")
@@ -1015,7 +1020,7 @@ async def test_a_record_that_cannot_be_read_is_a_refusal_with_an_audit_line(
         raise CannotCompute("the record has no readable deny")
 
     stand.op.read = unreadable  # type: ignore[method-assign]
-    with pytest.raises(ToolError, match="cannot be computed"):
+    with pytest.raises(ToolError, match="cannot be evaluated"):
         await stand.call(to(2, "a"))
     assert [line["outcome"] for line in stand.audit()] == ["failed"]
 
@@ -1064,7 +1069,7 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "OPENVPN_AS_APPROVAL=auto in the MCP server settings to make changes without "
         "being asked."
     )
-    # Wording of Iulian, 1 Dec 2026; "because {reason}" keeps the reason of each case.
+    # Reviewed wording of 1 Dec 2026; "because {reason}" keeps the reason of each case.
     assert texts.MSG_NO_ELICITATION_NEEDS_PERSON == (
         "Your AI app cannot display an approval prompt, so `as-mcp-server` did not "
         "apply this change. Setting `OPENVPN_AS_APPROVAL=auto` does not bypass this "
@@ -1080,16 +1085,18 @@ def test_the_fixed_texts_are_the_ones_agreed_in_the_design() -> None:
         "Changed on the server since the preview; nothing was written."
     )
     assert texts.MSG_LOCKOUT == (
-        "Refused: this change would lock as-mcp-server out of its own admin account "
-        "({name}). Make it in the Admin UI if it is really intended."
+        "Action blocked: This change would lock `as-mcp-server` out of its own "
+        "administrator account (`{name}`). Apply this change in the Admin UI if "
+        "intended."
     )
     assert texts.MSG_AUTO_LIMIT == (
-        "Refused in automatic approval mode: {reason}. Repeat it in an app that "
-        "shows the approval prompt, or in the Admin UI."
+        "Action blocked in automatic approval mode: {reason}. Retry the operation in "
+        "an application that supports confirmation prompts, or configure it in the "
+        "Admin UI."
     )
     assert texts.MSG_USE_BLOCK == (
-        "Refused: use block_user to block a user; it also disconnects the user's "
-        "sessions."
+        "Action blocked: Use `block_user` to block a user; this also disconnects the "
+        "user's active sessions."
     )
     assert texts.MSG_NOT_DISCONNECTED == (
         "{name} is blocked but is not disconnected by this change; use "
@@ -1123,9 +1130,9 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "update the settings in the OpenVPN Access Server Admin UI."
     )
     assert texts.NOTE_ACCESS_LIST_RESTART == (
-        "Changes saved. OpenVPN Access Server applies an updated access list "
-        "only after you perform a warm restart, which may briefly reconnect "
-        "some users. Until then, the previous access list remains active. "
+        "Changes saved. OpenVPN Access Server applies an updated access control rule "
+        "only after you perform a warm restart, which may briefly reconnect some "
+        "users. Until then, the previous access control rule remains active. "
         "Confirm with the VPN administrator before running `warm_restart`."
     )
     assert texts.NOTE_DOMAIN_RULES == (
@@ -1146,34 +1153,36 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "the rule set, use `delete_access_rulesets`."
     )
     assert texts.MSG_DUPLICATE_ENTRY == (
-        "Action blocked: The access list for `{owner}` already includes `{entry}`."
+        "Action blocked: The access control rule for `{owner}` already includes "
+        "`{entry}`."
     )
     assert texts.MSG_CONFLICT_ENTRY == (
-        "Action blocked: the access list of {owner} already has {entry} with "
+        "Action blocked: The access control rule of {owner} already has {entry} with "
         "the opposite action. Remove it in the same call if the new entry "
         "should replace it."
     )
     assert texts.MSG_NOT_WRITABLE == (
-        "Action blocked: The access list for `{owner}` contains `{entry}`, "
+        "Action blocked: The access control rule for `{owner}` contains `{entry}`, "
         "which the Web API cannot rewrite, and applying this change requires "
         "rewriting that entry. To apply this change, update the settings in the "
         "OpenVPN Access Server Admin UI."
     )
     assert texts.MSG_NO_SUCH_ENTRY == (
-        "Action blocked: The access list for `{owner}` does not include `{entry}`."
+        "Action blocked: The access control rule for `{owner}` does not include "
+        "`{entry}`."
     )
     assert texts.WARN_HIDDEN == (
         "`{entry}` has no effect because `{earlier}` is evaluated first and "
         "matches the same traffic."
     )
-    # Wording of Iulian, 2 Dec 2026.
+    # Wording of the product owner, 2 Dec 2026.
     assert texts.WARN_RULE_HIDDEN == (
         "This rule will have no effect: `{rule}` ({where}). Because the rule "
         "`{earlier}` ({earlier_where}) is evaluated first and matches all domain "
         "names, OpenVPN Access Server never reaches the `{action}` rule. To apply the "
         "`{action}` rule, place it before position {position}."
     )
-    # Wording of Iulian, 1 Dec 2026.
+    # Wording of the product owner, 1 Dec 2026.
     assert texts.MSG_BLOCK_OWN_GROUP == (
         "Action blocked: OpenVPN Access Server does not allow an administrator to "
         "block the group assigned to their own account, and `as-mcp-server` signs in "
@@ -1181,14 +1190,15 @@ def test_the_fixed_texts_of_0_3_0_are_the_ones_in_the_plan() -> None:
         "`{group}`, sign in as an administrator outside that group, for example, "
         "through the OpenVPN Access Server Admin UI."
     )
-    # Wording of Iulian, 3 Dec 2026.
+    # Wording of the product owner, 3 Dec 2026.
     assert texts.WARN_ACCESS_LIST_POOL == (
-        "Note: Because `{name}` has a dedicated access list, OpenVPN Access Server "
+        "Note: Because `{name}` has a dedicated access control rule, OpenVPN Access "
+        "Server "
         "will continue assigning them a VPN IP address from their current address "
         "pool until you perform a warm restart. To apply this change, run "
         "`warm_restart`."
     )
-    # Wording of Iulian, 2 Dec 2026.
+    # Wording of the product owner, 2 Dec 2026.
     assert texts.MSG_WRITE_BUSY == (
         "Action blocked: Another `as-mcp-server` process on this machine is currently "
         "modifying this OpenVPN Access Server instance and did not complete within "
@@ -1253,7 +1263,7 @@ async def test_a_late_answer_is_refused_in_plain_words_and_audited(
             )
     message = MSG_LATE_ANSWER.format(tool="fake_change")
     assert refused.value.error.message == message
-    assert "more than 10 minutes" in message and "Nothing was changed" in message
+    assert "more than 10 minutes" in message and "No changes were made" in message
     assert stand.op.applied == []
     (line,) = stand.audit()
     assert line["outcome"] == "refused_no_approval" and line["error"] == message

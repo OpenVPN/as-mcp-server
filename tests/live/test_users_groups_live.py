@@ -449,7 +449,7 @@ async def test_what_the_server_would_accept_and_the_tools_refuse(scratch) -> Non
     for tool, args in refused:
         with pytest.raises(ToolError):
             await scratch.call(tool, args)
-    with pytest.raises(ToolError, match="would use pam"):
+    with pytest.raises(ToolError, match=r"whereas `[^`]+` uses `pam`"):
         await scratch.call(
             "create_user",
             {
@@ -678,7 +678,7 @@ async def test_block_group_disconnects_the_members_it_blocks(scratch) -> None:
 async def test_two_groups_in_one_call_each_disconnect_their_own_members(
     scratch,
 ) -> None:
-    """QA TC624: each item disconnects the members of its own group."""
+    """Each item disconnects the members of its own group."""
     require_client_image()
     first_user, second_user = scratch.user, scratch.other
     await scratch.call(
@@ -943,7 +943,9 @@ async def test_a_move_into_a_group_created_since_the_restart_warns_or_is_refused
     ):
         with pytest.raises(ToolError) as refused:
             await scratch.auto(tool, args)
-        assert "Refused in automatic approval mode: group" in str(refused.value), tool
+        assert "Action blocked in automatic approval mode: Group" in str(
+            refused.value
+        ), tool
     assert str(refused.value) == MSG_AUTO_FRESH_GROUP.format(
         group=group, name=f"{other}2"
     )

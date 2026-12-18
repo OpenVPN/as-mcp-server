@@ -596,11 +596,11 @@ async def test_a_user_is_created_with_what_was_asked_and_nothing_else(
 @pytest.mark.parametrize(
     ("item", "message"),
     [
-        ({"username": "alice"}, "alice is the name of an existing user"),
-        ({"username": "staff"}, "staff is the name of an existing group"),
-        ({"username": "__DEFAULT__"}, "__DEFAULT__ is the server's default record"),
+        ({"username": "alice"}, "`alice` is already used by an existing user"),
+        ({"username": "staff"}, "`staff` is already used by an existing group"),
+        ({"username": "__DEFAULT__"}, "`__DEFAULT__` is the server's default record"),
         ({"username": " dave"}, "starts or ends with a space"),
-        ({"username": "da\nve"}, "line break, a double space or an invisible"),
+        ({"username": "da\nve"}, "line break, consecutive spaces, or an invisible"),
         ({"username": "da" + chr(0x202E) + "ve"}, "invisible character"),
         ({"username": "dave", "group": "nobody"}, "There is no group named nobody"),
         ({"username": "dave", "group": "bob"}, "bob is a user, not a group"),
@@ -621,7 +621,9 @@ async def test_a_new_user_name_of_a_wrong_length_is_refused_in_our_own_words(
     tmp_path: Path, name: str
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="Refused: a user name has 1 to 128 char"):
+    with pytest.raises(
+        ToolError, match="Action blocked: A user name must be between 1 and `128` char"
+    ):
         await server.call("create_user", {"users": [{"username": name}]})
     assert server.written() == []
 
@@ -631,7 +633,9 @@ async def test_a_new_group_name_of_a_wrong_length_is_refused_in_our_own_words(
     tmp_path: Path, name: str
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="Refused: a group name has 1 to 128 char"):
+    with pytest.raises(
+        ToolError, match="Action blocked: A group name must be between 1 and `128` char"
+    ):
         await server.call("create_group", {"name": name})
     assert server.written() == []
 
@@ -726,7 +730,7 @@ async def test_a_password_is_refused_for_a_user_that_would_not_sign_in_locally(
         {"username": "dave", "auth_method": "radius", "generate_password": True},
         {"username": "dave", "group": "staff", "generate_password": True},
     ):
-        with pytest.raises(ToolError, match=r"would use (radius|ldap)"):
+        with pytest.raises(ToolError, match=r"whereas `dave` uses `(radius|ldap)`"):
             await server.call("create_user", {"users": [item]})
     assert server.written() == [] and server.files() == []
 
@@ -829,7 +833,7 @@ async def test_a_user_created_by_someone_else_during_the_prompt_is_not_overwritt
     )
     item = only(result)
     assert item["outcome"] == "failed"
-    assert "dave is the name of an existing user" in item["detail"]
+    assert "`dave` is already used by an existing user" in item["detail"]
     assert server.sent(CREATE) == []
 
 
@@ -916,12 +920,12 @@ async def test_a_call_that_changes_nothing_is_refused(tmp_path: Path) -> None:
 
 async def test_a_field_both_set_and_reset_is_refused(tmp_path: Path) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="totp is both set and reset"):
+    with pytest.raises(ToolError, match="`totp` cannot be both set and reset"):
         await server.call(
             "update_user",
             {"usernames": ["alice"], "totp": True, "reset_to_inherited": ["totp"]},
         )
-    with pytest.raises(ToolError, match="admin is both set and reset"):
+    with pytest.raises(ToolError, match="`admin` cannot be both set and reset"):
         await server.call(
             "update_group",
             {"name": "staff", "admin": False, "reset_to_inherited": ["admin"]},
@@ -1079,7 +1083,7 @@ async def test_a_move_to_another_group_shows_everything_that_changes(
     [
         ("nobody", "There is no group named nobody"),
         ("bob", "bob is a user, not a group"),
-        ("__DEFAULT__", "__DEFAULT__ is the server's default record"),
+        ("__DEFAULT__", "`__DEFAULT__` is the server's default record"),
     ],
 )
 async def test_a_move_into_something_that_is_not_a_group_is_refused(
@@ -1491,7 +1495,7 @@ async def test_the_default_record_is_refused_as_a_target(tmp_path: Path) -> None
         ("create_group", {"name": "__DEFAULT__"}),
     ):
         with pytest.raises(
-            ToolError, match="__DEFAULT__ is the server's default record"
+            ToolError, match="`__DEFAULT__` is the server's default record"
         ):
             await server.call(tool, args)
     assert server.written() == []
@@ -1735,8 +1739,8 @@ async def test_an_empty_group_is_created_and_says_everything_is_inherited(
 @pytest.mark.parametrize(
     ("name", "message"),
     [
-        ("staff", "staff is the name of an existing group"),
-        ("alice", "alice is the name of an existing user"),
+        ("staff", "`staff` is already used by an existing group"),
+        ("alice", "`alice` is already used by an existing user"),
         ("ops ", "starts or ends with a space"),
     ],
 )
@@ -2123,9 +2127,9 @@ async def test_a_group_that_users_already_point_at_is_not_created(
     with pytest.raises(ToolError) as error:
         await server.call("create_group", {"name": "ops", "deny": True})
     assert str(error.value) == (
-        "Refused: 2 user(s) already have ops as their group although no such group "
-        "exists (bob, openvpn); creating it would change these users at once. "
-        "Nothing was changed."
+        "Action blocked: `2` user(s) already have `ops` assigned as their group even "
+        "though the group does not exist (bob, openvpn); creating it would "
+        "immediately affect these users. No changes were made."
     )
     assert server.written() == []
 
@@ -2190,7 +2194,7 @@ async def test_one_name_in_two_letter_cases_is_a_duplicate(
     tmp_path: Path, tool: str, args: dict
 ) -> None:
     server = FakeServer(tmp_path)
-    with pytest.raises(ToolError, match="is in the list twice"):
+    with pytest.raises(ToolError, match="is listed more than once"):
         await server.call(tool, args)
     assert server.written() == []
 
@@ -2332,8 +2336,9 @@ async def test_a_move_into_a_group_that_waits_for_a_restart_is_refused_in_auto_m
     await server.call("create_group", {"name": "ops"})
     message = MSG_AUTO_FRESH_GROUP.format(group="ops", name="alice")
     assert message == (
-        "Refused in automatic approval mode: group ops was created after the last "
-        "restart, and alice could not connect. Run warm_restart first, then repeat."
+        "Action blocked in automatic approval mode: Group `ops` was created after the "
+        "last server restart, which would prevent `alice` from connecting. Run "
+        "`warm_restart` first, then retry the operation."
     )
     with pytest.raises(ToolError) as refused:
         await server.call(
@@ -2539,7 +2544,7 @@ async def test_a_group_with_no_connected_member_disconnects_nobody(
 async def test_two_groups_in_one_call_each_disconnect_their_own_members(
     tmp_path: Path,
 ) -> None:
-    """QA TC624: the second group's members were cut under the first item, and the
+    """The second group's members were cut under the first item, and the
     first group's member stayed connected."""
     server = FakeServer(tmp_path)
     server.groups["contractors"] = {"own": {}}
@@ -2620,7 +2625,9 @@ async def test_remove_from_all_groups_false_is_refused(tmp_path: Path) -> None:
         await server.call(
             "update_user", {"usernames": ["alice"], "remove_from_all_groups": False}
         )
-    assert str(error.value) == "Refused: remove_from_all_groups takes only true."
+    assert str(error.value) == (
+        "Action blocked: `remove_from_all_groups` accepts only `true`."
+    )
     assert server.written() == []
 
 

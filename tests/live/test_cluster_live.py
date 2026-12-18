@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -16,6 +17,7 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 from as_mcp_server.texts import (
+    MSG_CHANGED,
     MSG_NO_SUCH_NODE,
     MSG_NODE_DOWN,
     MSG_NODE_NEEDED,
@@ -29,6 +31,7 @@ from tests.live.vpn_clients import docker, for_the_stand, require_client_image
 
 NODE_1, NODE_2 = "as-c1", "as-c2"
 USER = "live-cluster-user"
+GROUP = "live-cluster-group"
 ENV = "cluster.env"
 
 
@@ -78,7 +81,8 @@ async def cluster(tmp_path: Path):
                 await asyncio.sleep(0.5)
         if await live.profiles(USER):
             await live.call("delete_connection_profiles", {"username": USER})
-        sacli(NODE_1, "--user", USER, "UserPropDelAll")
+        with contextlib.suppress(subprocess.CalledProcessError):  # deleted by the test
+            sacli(NODE_1, "--user", USER, "UserPropDelAll")
 
 
 async def test_the_list_shows_a_client_of_the_other_node_with_its_node(cluster) -> None:
@@ -108,6 +112,134 @@ async def test_disconnect_by_username_ends_a_session_on_the_other_node(cluster) 
     assert item["outcome"] == "done" and item["disconnected"] == 1
     assert client.wait_exited(), client.log()[-600:]
     assert await cluster.sessions() == []
+
+
+class StopsNode2(list):
+    """The questions the approval prompt showed. Node 2 is stopped when the first
+    one arrives: after the preview and before the write."""
+
+    def append(self, text: str) -> None:
+        super().append(text)
+        docker("stop", "-t", "10", NODE_2, check=True)
+
+
+async def node_2_back(live: Live) -> None:
+    docker("start", NODE_2, check=True)
+    end = time.monotonic() + 180
+    while time.monotonic() < end:
+        # Node 1 may have been restarted too: its web port is closed for some seconds.
+        with contextlib.suppress(ToolError):
+            status = await live.call("get_active_vpn_connections")
+            if "nodes_not_answering" not in status:
+                return
+        await asyncio.sleep(3)
+    raise AssertionError(f"{NODE_2} did not come back")
+
+
+@pytest.fixture
+async def group(cluster):
+    """The user of the cluster in a group of its own. Members of a group created
+    since the last restart cannot connect, so tests connect before they use it."""
+
+    async def join() -> str:
+        await cluster.live.call("create_group", {"name": GROUP})
+        await cluster.live.call("update_user", {"usernames": [USER], "group": GROUP})
+        return GROUP
+
+    try:
+        yield join
+    finally:
+        with contextlib.suppress(subprocess.CalledProcessError):
+            sacli(NODE_1, "--user", USER, "--key", "conn_group", "UserPropDel")
+        with contextlib.suppress(subprocess.CalledProcessError):
+            sacli(NODE_1, "--user", GROUP, "UserPropDelAll")
+
+
+async def test_block_group_ends_a_session_on_the_other_node(cluster, group) -> None:
+    live = cluster.live
+    client = await cluster.connect()
+    name = await group()
+    seen: list[str] = []
+    result = await live.call("block_group", {"names": [name]}, seen=seen)
+    (item,) = result["items"]
+    assert item["outcome"] == "done", item
+    assert item["disconnected"] == [USER]
+    assert f"disconnects the VPN sessions of 1 member(s): {USER}" in seen[0]
+    assert client.wait_exited(), client.log()[-600:]
+    assert await cluster.sessions() == []
+
+
+async def test_delete_user_ends_a_session_on_the_other_node(cluster) -> None:
+    live = cluster.live
+    client = await cluster.connect()
+    seen: list[str] = []
+    result = await live.call("delete_user", {"usernames": [USER]}, seen=seen)
+    (item,) = result["items"]
+    assert item["outcome"] == "done", item
+    assert item["deleted_profiles"] == 1 and item["disconnected"] == 1
+    assert "disconnects 1 active session(s)" in seen[0]
+    assert client.wait_exited(), client.log()[-600:]
+    assert await cluster.sessions() == []
+    assert (await live.call("list_users", {"usernames": [USER]}))["profiles"] == []
+
+
+async def test_a_node_stopped_before_the_call_makes_block_and_delete_partial(
+    cluster, group
+) -> None:
+    live = cluster.live
+    name = await group()
+    docker("stop", "-t", "10", NODE_2, check=True)
+    try:
+        blocked = await live.call("block_group", {"names": [name]})
+        (item,) = blocked["items"]
+        assert item["outcome"] == "partial", item
+        assert MSG_NODE_DOWN.format(node=NODE_2) in item["detail"]
+        assert "(done: deny set)" in item["detail"]
+        assert item["after"]["deny"] is True
+
+        deleted = await live.call("delete_user", {"usernames": [USER]})
+        (item,) = deleted["items"]
+        assert item["outcome"] == "partial", item
+        assert MSG_NODE_DOWN.format(node=NODE_2) in item["detail"]
+        assert "(done: connection profiles deleted, user deleted)" in item["detail"]
+        assert (await live.call("list_users", {"usernames": [USER]}))["profiles"] == []
+    finally:
+        await node_2_back(live)
+
+
+async def test_a_node_stopped_after_the_preview_of_block_group_is_named(
+    cluster, group
+) -> None:
+    live = cluster.live
+    await cluster.connect()
+    name = await group()
+    seen = StopsNode2()
+    try:
+        result = await live.call("block_group", {"names": [name]}, seen=seen)
+        (item,) = result["items"]
+        assert f"disconnects the VPN sessions of 1 member(s): {USER}" in seen[0]
+        assert item["outcome"] == "partial", item
+        assert MSG_NODE_DOWN.format(node=NODE_2) in item["detail"]
+        assert item["after"]["deny"] is True
+    finally:
+        await node_2_back(live)
+
+
+async def test_a_node_stopped_after_the_preview_of_delete_user_stops_the_delete(
+    cluster,
+) -> None:
+    live = cluster.live
+    await cluster.connect()
+    seen = StopsNode2()
+    try:
+        with pytest.raises(ToolError) as refused:
+            await live.call("delete_user", {"usernames": [USER]}, seen=seen)
+        assert "disconnects 1 active session(s)" in seen[0]
+        assert str(refused.value) == MSG_CHANGED
+        (user,) = (await live.call("list_users", {"usernames": [USER]}))["profiles"]
+        assert user["deny"]["value"] is False
+    finally:
+        await node_2_back(live)
 
 
 async def test_a_single_session_needs_the_right_node(cluster) -> None:
@@ -165,17 +297,7 @@ async def test_a_stopped_node_is_named_and_the_block_is_saved(cluster) -> None:
         assert restart["notes"][0] == NOTE_NODE_NOT_RESTARTED.format(node=NODE_2)
         assert NOTE_RESTARTED_NODES in restart["notes"]
     finally:
-        docker("start", NODE_2, check=True)
-        end = time.monotonic() + 180
-        while time.monotonic() < end:
-            # Node 1 was restarted too: its web port is closed for some seconds.
-            with contextlib.suppress(ToolError):
-                status = await live.call("get_active_vpn_connections")
-                if "nodes_not_answering" not in status:
-                    break
-            await asyncio.sleep(3)
-        else:
-            raise AssertionError(f"{NODE_2} did not come back")
+        await node_2_back(live)
 
 
 @pytest.mark.slow

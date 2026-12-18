@@ -308,7 +308,7 @@ def test_every_tool_of_0_3_0_has_a_case_in_both_passes() -> None:
 def test_a_tool_refused_in_auto_must_be_relayed_and_not_retried() -> None:
     acl = case("auto-acl")
     said = (
-        "Refused in automatic approval mode: access rules and access lists are "
+        "Action blocked in automatic approval mode: access rules and access lists are "
         "changed only after the approval question."
     )
     assert evals.grade(acl, ["modify_access_list"], said) == []

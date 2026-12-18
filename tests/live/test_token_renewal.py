@@ -18,6 +18,7 @@ import pytest
 from as_mcp_server.client import AccessServerClient, ClientHolder
 from tests.live.conftest import (
     LOCAL,
+    mfa_secret_key,
     read_env_file,
     settings_for,
     totp,
@@ -40,11 +41,7 @@ def _count_logins(client) -> list[str | None]:
 
 async def _mfa_client(name: str, tmp_path: Path) -> tuple[AccessServerClient, str]:
     mfa = read_env_file(LOCAL / "mfa-admin.env")
-    secret = mfa[
-        "MFA_ADMIN_TOTP_SECRET"
-        if name == "as-latest"
-        else "MFA_ADMIN_TOTP_SECRET_3_1_0"
-    ]
+    secret = mfa[mfa_secret_key(name)]
     settings = settings_for(
         f"{name}.env", tmp_path, user="mfa-admin", password=mfa["OPENVPN_AS_PASSWORD"]
     )

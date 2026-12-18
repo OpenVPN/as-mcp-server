@@ -28,13 +28,13 @@ def test_the_text_names_the_server_the_action_and_every_item() -> None:
             PreviewItem("bob", {"deny": (False, True)}, ("1 VPN session will end",)),
             PreviewItem("eve", {"deny": (False, True)}),
         ],
-        ["Access Server 3.3.0 is not on the tested list"],
+        ["Access Server 3.4.0 is not on the tested list"],
     )
     # Several items: the warnings come right under the action line.
     assert text == (
         "Server: https://as.example:943\n"
         "Action: Block user (2 items): bob, eve\n"
-        "Warning: Access Server 3.3.0 is not on the tested list\n"
+        "Warning: Access Server 3.4.0 is not on the tested list\n"
         "Total: 1 VPN session will end, 1 warning\n"
         "\n"
         "- bob\n"

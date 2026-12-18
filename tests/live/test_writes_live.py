@@ -33,6 +33,7 @@ from as_mcp_server.texts import (
     MSG_NO_ELICITATION_NEEDS_PERSON,
 )
 from tests.conftest import call_tool, elicitation_handler
+from tests.live.conftest import STAND_VERSIONS
 from tests.live.vpn_clients import VpnClient, for_the_stand, require_client_image
 from tests.test_approval import YES
 
@@ -175,7 +176,7 @@ async def test_an_autologin_profile_needs_a_person_and_the_users_right(live) -> 
     assert listed["profile_type"] == "autologin"
     assert "auth-user-pass" not in Path(item["path"]).read_text("utf-8")
     # alice has no autologin right on the stand.
-    with pytest.raises(ToolError, match="autologin is off for user alice"):
+    with pytest.raises(ToolError, match="Autologin is disabled for user `alice`"):
         await live.call(
             "create_connection_profile",
             {"usernames": ["alice"], "profile_type": "autologin"},
@@ -212,7 +213,7 @@ async def test_a_download_link_is_saved_with_its_expiry_and_never_returned(
     assert "import-profile" not in (live.tmp_path / "audit.jsonl").read_text("utf-8")
     assert await live.profiles(SCRATCH) == []  # a link alone creates no profile
     with pytest.raises(
-        ToolError, match=r"at most 604800 seconds \(168 hours\) and 5 uses"
+        ToolError, match=r"maximum of `604800` seconds \(`168` hours\) and `5` uses"
     ):
         await live.call(
             "create_profile_download_link",
@@ -222,7 +223,7 @@ async def test_a_download_link_is_saved_with_its_expiry_and_never_returned(
         live.auto, "create_profile_download_link", {"usernames": [SCRATCH]}
     )
     assert auto["approval"] == "auto" and auto["items"][0]["outcome"] == "done"
-    with pytest.raises(ToolError, match="Refused in automatic approval mode"):
+    with pytest.raises(ToolError, match="Action blocked in automatic approval mode"):
         await call_tool(
             live.auto,
             "create_profile_download_link",
@@ -571,8 +572,9 @@ async def test_a_private_key_the_server_prints_is_cut_from_the_saved_report(
     stand, tmp_path: Path
 ) -> None:
     """Access Server prints the two ACME keys of a server with a Let's Encrypt
-    certificate in clear. The stand has none, so the settings are put there with
-    sacli and removed again; the value is marker text, not a key."""
+    certificate in clear, up to 3.2.4; from 3.3 it redacts them itself. The stand
+    has none, so the settings are put there with sacli and removed again; the value
+    is marker text, not a key."""
     name, settings = stand
     server = Live(name, settings, tmp_path)
     try:
@@ -587,7 +589,12 @@ async def test_a_private_key_the_server_prints_is_cut_from_the_saved_report(
     lines = text.strip().splitlines()
     for key in ACME_KEYS:
         (line,) = [found for found in lines if found.startswith(key)]
-        assert line.endswith(": [redacted by as-mcp-server]"), line
+        mark = (
+            "[redacted]"
+            if STAND_VERSIONS[name] >= "3.3"
+            else "[redacted by as-mcp-server]"
+        )
+        assert line.endswith(f": {mark}"), line
     assert "QVNNQ1BURVNUS0VZ" not in text and "PRIVATE KEY-----" not in text
     assert "Support summary" in lines[0] and "End Support summary" in lines[-1]
     assert result["size_bytes"] == path.stat().st_size > 10_000

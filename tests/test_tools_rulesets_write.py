@@ -85,6 +85,8 @@ class RuleSetServer:
         self.rules: dict[int, list[dict]] = {1: fixture("access_rules")[1]["rules"]}
         self.next_id = 2
         self.next_rule = 3
+        # Access Server 3.3 lists a rule set without an owner as one row with no owner.
+        self.lists_unowned = False
         # A path in here answers with this exception or (status, body) instead.
         self.fail: dict[tuple[str, str], Any] = {}
         status, info = fixture("server_info")
@@ -149,6 +151,13 @@ class RuleSetServer:
             for row in self.owners
             if owner is None or row["owner"] == owner
         ]
+        if self.lists_unowned and owner is None:
+            held = {row["id"] for row in self.owners}
+            rows += [
+                {"owner": None, "owner_type": None, "id": i, "position": None, **found}
+                for i, found in self.sets.items()
+                if i not in held
+            ]
         return httpx.Response(200, json={"rulesets": rows})
 
     def _add(self, request: httpx.Request) -> httpx.Response:
@@ -384,7 +393,9 @@ async def test_an_owner_named_twice_is_refused(tmp_path: Path) -> None:
     server = RuleSetServer(tmp_path)
     with pytest.raises(ToolError) as error:
         await server.save({"name": "Web", "owners": ["alice", "alice"]})
-    assert str(error.value) == "Refused: alice is in owners twice."
+    assert str(error.value) == (
+        "Action blocked: `alice` is listed more than once in `owners`."
+    )
 
 
 async def test_a_name_used_by_another_rule_set_is_said_in_the_question(
@@ -456,7 +467,7 @@ async def test_when_the_cleanup_fails_too_the_result_names_the_rule_set(
     (item,) = result["items"]
     assert item["outcome"] == "partial"
     assert item["id"] == 2
-    assert "rule set 2 has no owner" in item["detail"]
+    assert "Rule set `2` has no owner" in item["detail"]
     assert "delete_access_rulesets" in item["detail"]
     assert item["detail"].endswith("(done: created)")
     kept, cleanup = server.audit()
@@ -496,7 +507,7 @@ async def test_a_timeout_of_the_assignment_is_not_repeated(tmp_path: Path) -> No
     assert item["outcome"] == "unknown_after_timeout"
     assert server.writes() == [ADD[1], ASSIGN[1]]
     assert item["id"] == 2
-    assert "rule set 2 has no owner" in item["detail"]
+    assert "Rule set `2` has no owner" in item["detail"]
 
 
 async def test_automatic_mode_refuses_rule_set_changes(tmp_path: Path) -> None:
@@ -662,6 +673,23 @@ async def test_a_rule_set_without_an_owner_can_be_deleted(tmp_path: Path) -> Non
     assert "    also: it has no rules" in lines
 
 
+async def test_a_listed_rule_set_without_an_owner_shows_its_name_and_no_owner(
+    tmp_path: Path,
+) -> None:
+    server = RuleSetServer(tmp_path)
+    server.lists_unowned = True
+    server.sets[5] = {"name": "Lost", "comment": ""}
+    server.rules[5] = []
+    seen: list[str] = []
+    result = await server.delete([5], seen=seen)
+    assert result["items"][0]["outcome"] == "done"
+    assert result["items"][0]["before"]["owners"] == []
+    lines = seen[0].splitlines()
+    assert lines[1] == "Action: Delete rule set (1 item): Lost (id 5)"
+    assert "    also: it has no owner" in lines
+    assert "None" not in seen[0]
+
+
 async def test_two_rule_sets_are_deleted_one_request_each(tmp_path: Path) -> None:
     server = RuleSetServer(tmp_path)
     server.sets[5] = {"name": "Lost", "comment": ""}
@@ -753,8 +781,8 @@ async def test_an_owner_that_already_has_the_rule_set_is_refused(
         with pytest.raises(ToolError) as error:
             await server.assign({"ruleset_id": 1, "owners": ["staff"], **extra})
         assert str(error.value) == (
-            "Refused: staff already has rule set 1 at position 100. Give another "
-            "position to move it there."
+            "Action blocked: `staff` already has rule set `1` assigned at position "
+            "`100`. Specify a different position to move it."
         )
     assert server.writes() == []
 
@@ -882,7 +910,9 @@ async def test_taking_away_from_an_owner_without_it_is_refused(tmp_path: Path) -
     server = RuleSetServer(tmp_path)
     with pytest.raises(ToolError) as error:
         await server.assign({"ruleset_id": 1, "owners": ["alice"], "unassign": True})
-    assert str(error.value) == "Refused: alice does not have rule set 1."
+    assert str(error.value) == (
+        "Action blocked: `alice` does not have rule set `1` assigned."
+    )
 
 
 async def test_a_position_with_unassign_is_refused(tmp_path: Path) -> None:
@@ -1294,7 +1324,9 @@ async def test_an_unknown_rule_id_is_refused(tmp_path: Path) -> None:
     for args in ({"update": [{"id": 9, "action": "nat"}]}, {"delete": [9]}):
         with pytest.raises(ToolError) as error:
             await server.rules_call({"ruleset_id": 1, **args})
-        assert str(error.value) == "Refused: rule set 1 has no rule with id 9."
+        assert str(error.value) == (
+            "Action blocked: Rule set `1` does not contain a rule with ID `9`."
+        )
     assert server.writes() == []
 
 
@@ -1304,7 +1336,7 @@ async def test_a_rule_named_twice_is_refused(tmp_path: Path) -> None:
         await server.rules_call(
             {"ruleset_id": 1, "update": [{"id": 2, "action": "nat"}], "delete": [2]}
         )
-    assert str(error.value) == "Refused: rule 2 is named twice."
+    assert str(error.value) == ("Action blocked: Rule `2` is specified more than once.")
 
 
 async def test_the_filter_type_is_never_sent(tmp_path: Path) -> None:
@@ -1327,8 +1359,8 @@ async def test_the_filter_type_is_never_sent(tmp_path: Path) -> None:
             {"ruleset_id": 1, "update": [{"id": 7, "action": "nat"}]}
         )
     assert str(error.value) == (
-        "Refused: rule 7 is of type filter, which as-mcp-server does not change; "
-        "it can only delete it."
+        "Action blocked: Rule `7` is of type `filter`, which `as-mcp-server` cannot "
+        "modify; it can only delete rules of this type."
     )
     seen: list[str] = []
     await server.rules_call(
@@ -1351,8 +1383,9 @@ async def test_a_position_another_rule_has_is_refused(tmp_path: Path) -> None:
             {"ruleset_id": 1, "add": [{"domain": T1, "action": "nat", "position": 200}]}
         )
     assert str(error.value) == (
-        f"Refused: {BLOCKED} has position 200 too, and which of two rules at one "
-        "position applies first is not known. Give another position."
+        f"Action blocked: {BLOCKED} is already assigned to position `200`, and "
+        "evaluation order is undefined when two rules share a position. Specify a "
+        "different position."
     )
 
 
@@ -1366,7 +1399,8 @@ async def test_a_second_rule_for_the_same_name_is_refused(tmp_path: Path) -> Non
             }
         )
     assert str(error.value) == (
-        f"Refused: {INTRANET} matches the same names. Change it with update instead."
+        f"Action blocked: {INTRANET} already matches the same domain names. Modify "
+        "it using `update` instead."
     )
 
 
@@ -1379,7 +1413,9 @@ async def test_nothing_to_change_is_refused(tmp_path: Path) -> None:
         await server.rules_call(
             {"ruleset_id": 1, "update": [{"id": 1, "action": "nat"}]}
         )
-    assert str(error.value) == "Refused: rule 1 already has these values."
+    assert str(error.value) == (
+        "Action blocked: Rule `1` already has these values configured."
+    )
     assert server.writes() == []
 
 
